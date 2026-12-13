@@ -44,7 +44,7 @@ Both keep their value across restarts.
 Every weighing, including older ones the scale kept in memory while Home Assistant was out of reach, fires an event `terraillon_ble_measurement`:
 
 ```yaml
-address: "F0:A8:70:8D:72:42"
+address: "AA:BB:CC:DD:EE:FF"
 weight: 72.4            # kg
 timestamp: "2026-12-13T19:57:25+00:00"
 latest: true            # newest weighing of this sync

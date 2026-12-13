@@ -80,7 +80,7 @@ def parse_measurement(data: bytes) -> Measurement | None:
 
 
 def password_from_address(address: str) -> int:
-    """First four bytes of the address, reversed (F0:A8:70:8D:72:42 -> 8d 70 a8 f0).
+    """First four bytes of the address, reversed (AA:BB:CC:DD:EE:FF -> dd cc bb aa).
 
     This is what a Web Coach One handed out when paired.
     """
