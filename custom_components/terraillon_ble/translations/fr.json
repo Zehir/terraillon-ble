@@ -1,0 +1,30 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Pèse-personne Terraillon",
+        "data": {
+          "address": "Balance"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Ajouter la balance {name} ?"
+      }
+    },
+    "abort": {
+      "already_configured": "Cette balance est déjà ajoutée.",
+      "no_devices_found": "Aucune balance vue : monter dessus pour la réveiller, puis réessayer."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "weight": {
+        "name": "Poids"
+      },
+      "last_weighing": {
+        "name": "Dernière pesée"
+      }
+    }
+  }
+}
