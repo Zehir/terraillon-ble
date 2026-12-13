@@ -15,6 +15,10 @@ Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth
 
 <!-- description_end -->
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Zehir/terraillon-ble/main/custom_components/terraillon_ble/brand/icon@2x.png" width="160" />
+</p>
+
 The scale is built on a Transtek module and speaks the same protocol as the Trisa Body Analyze supported by [openScale](https://github.com/oliexdev/openScale) (GATT service `0x7802`).
 
 ## Supported scales
