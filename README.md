@@ -1,6 +1,19 @@
 # Terraillon BLE
 
+[![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-%232C3E50?logo=homeassistantcommunitystore&logoColor=41BDF5&style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![GitHub Release](https://img.shields.io/github/v/release/Zehir/terraillon-ble?sort=semver&display_name=release&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/releases/latest)
+[![Validate](https://img.shields.io/github/actions/workflow/status/Zehir/terraillon-ble/validate.yml?branch=main&label=Validate&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/actions/workflows/validate.yml)
+[![GitHub Repo stars](https://img.shields.io/github/stars/Zehir/terraillon-ble?style=for-the-badge&color=16A085)](https://github.com/Zehir/terraillon-ble/stargazers)
+[![GitHub Sponsors](https://img.shields.io/github/sponsors/Zehir?style=for-the-badge&color=16A085)](https://github.com/sponsors/Zehir)
+
+<!-- description_start -->
+
 Home Assistant integration for **Terraillon Bluetooth bathroom scales**, fully local: Home Assistant talks to the scale over Bluetooth, no Terraillon app or cloud needed.
+
+Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
+
+<!-- description_end -->
 
 The scale is built on a Transtek module and speaks the same protocol as the Trisa Body Analyze supported by [openScale](https://github.com/oliexdev/openScale) (GATT service `0x7802`).
 
@@ -15,6 +28,10 @@ Other Terraillon scales advertising service `0x7802` are discovered too and may 
 ## Installation
 
 ### HACS
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Zehir&repository=terraillon-ble&category=integration)
+
+Or by hand:
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/Zehir/terraillon-ble`, category **Integration**.
 2. Install **Terraillon BLE**, then restart Home Assistant.
@@ -90,10 +107,14 @@ logger:
 
 Each session logs the scale's services, every frame received and sent.
 
+## Support
+
+If this integration is useful to you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Zehir).
+
 ## Credits
 
-Protocol knowledge from [openScale](https://github.com/oliexdev/openScale) (Trisa Body Analyze and Terraillon Smart Connect handlers). Not affiliated with Terraillon or Transtek.
+See [CREDITS.md](CREDITS.md). Not affiliated with Terraillon or Transtek.
 
 ## License
 
-MIT
+[MIT](LICENSE.md) © Zehir
