@@ -33,12 +33,11 @@ async def async_setup_entry(
 class _Base(RestoreSensor):
     _attr_has_entity_name = True
     _key: str
-    _unique_suffix: str
 
     def __init__(self, entry: TerraillonConfigEntry, address: str) -> None:
         self._address = address
         self._attr_translation_key = self._key
-        self._attr_unique_id = f"{address}_{self._unique_suffix}"
+        self._attr_unique_id = f"{address}_{self._key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, address)},
             connections={(CONNECTION_BLUETOOTH, address)},
@@ -70,7 +69,6 @@ class _Base(RestoreSensor):
 
 class WeightSensor(_Base):
     _key = "weight"
-    _unique_suffix = "poids"  # kept from the first release, do not change
     _attr_device_class = SensorDeviceClass.WEIGHT
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfMass.KILOGRAMS
@@ -82,7 +80,6 @@ class WeightSensor(_Base):
 
 class LastWeighingSensor(_Base):
     _key = "last_weighing"
-    _unique_suffix = "derniere_pesee"  # kept from the first release, do not change
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
     def _restore(self, value):
