@@ -9,7 +9,7 @@
 
 <!-- description_start -->
 
-Home Assistant integration for **Terraillon Bluetooth bathroom scales**, fully local: Home Assistant talks to the scale over Bluetooth, no Terraillon app or cloud needed.
+Home Assistant integration for **Terraillon Bluetooth bathroom scales** (smart scale Web Coach One, CS4123PB), fully local: Home Assistant talks to the scale over Bluetooth, no Terraillon app or cloud needed.
 
 Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
 
@@ -19,6 +19,8 @@ Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth
   <img src="https://raw.githubusercontent.com/Zehir/terraillon-ble/main/custom_components/terraillon_ble/brand/icon@2x.png" width="160" />
 </p>
 
+> 🇫🇷 **En français :** intégration Home Assistant pour les **pèse-personnes connectés Terraillon** (balance Bluetooth Web Coach One). Le poids remonte directement dans Home Assistant en Bluetooth, en local, sans l'application Terraillon ni le cloud. Fonctionne avec un adaptateur Bluetooth ou un proxy Bluetooth ESPHome.
+
 The scale is built on a Transtek module and speaks the same protocol as the Trisa Body Analyze supported by [openScale](https://github.com/oliexdev/openScale) (GATT service `0x7802`).
 
 ## Supported scales
@@ -27,7 +29,7 @@ The scale is built on a Transtek module and speaks the same protocol as the Tris
 |---|---|---|---|
 | Web Coach One | CS4123PB | `01266…` (14 digits) | ✅ Tested |
 
-Other Terraillon scales advertising service `0x7802` are discovered too and may work. Please open an issue with your model and a debug log, working or not.
+Other Terraillon scales advertising service `0x7802` are discovered too and may work, as may other Transtek-based scales using the same protocol. Got one? Please [report your scale](https://github.com/Zehir/terraillon-ble/issues/new?template=new_scale.yml) with its model and a debug log, working or not, so it can be added to this table.
 
 ## Installation
 
