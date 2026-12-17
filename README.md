@@ -15,6 +15,8 @@ Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth
 
 <!-- description_end -->
 
+Website: [English](https://zehir.github.io/terraillon-ble/) · [Français](https://zehir.github.io/terraillon-ble/fr/)
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/Zehir/terraillon-ble/main/custom_components/terraillon_ble/brand/icon@2x.png" width="160" />
 </p>

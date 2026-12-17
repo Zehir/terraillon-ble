@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraillon BLE: Terraillon Bluetooth scales in Home Assistant</title>
+<meta name="description" content="Free Home Assistant integration for Terraillon Bluetooth bathroom scales (Web Coach One, CS4123PB). Fully local: no Terraillon app, no cloud.">
+<link rel="canonical" href="https://zehir.github.io/terraillon-ble/">
+<link rel="alternate" hreflang="en" href="https://zehir.github.io/terraillon-ble/">
+<link rel="alternate" hreflang="fr" href="https://zehir.github.io/terraillon-ble/fr/">
+<link rel="alternate" hreflang="x-default" href="https://zehir.github.io/terraillon-ble/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Terraillon BLE for Home Assistant">
+<meta property="og:description" content="Terraillon Bluetooth scales in Home Assistant, fully local.">
+<meta property="og:url" content="https://zehir.github.io/terraillon-ble/">
+<meta property="og:image" content="https://zehir.github.io/terraillon-ble/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header><div class="wrap">
+  <p class="lang"><a href="fr/" hreflang="fr" lang="fr">Français</a></p>
+  <div class="hero">
+    <img src="icon.svg" alt="" width="140" height="140">
+    <div>
+      <h1>Terraillon Bluetooth scales in Home Assistant</h1>
+      <p>Terraillon BLE is a free, open source integration that reads your weight straight from the scale. No Terraillon app, no cloud.</p>
+      <div class="actions">
+        <a class="button main" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Zehir&amp;repository=terraillon-ble&amp;category=integration">Open in HACS</a>
+        <a class="button" href="https://github.com/Zehir/terraillon-ble">View on GitHub</a>
+      </div>
+    </div>
+  </div>
+</div></header>
+<main class="wrap">
+  <h2>What you get</h2>
+  <ul>
+    <li>A <strong>weight</strong> sensor in kilograms, and a sensor with the <strong>time of the last weighing</strong>.</li>
+    <li>An event for every weighing, including those the scale stored while Home Assistant was out of reach. Use it to split weighings between people.</li>
+    <li>Automatic discovery when you step on the scale.</li>
+  </ul>
+
+  <h2>Supported scales</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Model</th><th>Reference</th><th>Status</th></tr></thead>
+    <tbody><tr><td>Terraillon Web Coach One</td><td>CS4123PB</td><td>Tested</td></tr></tbody>
+  </table></div>
+  <p>Other Terraillon scales that advertise the Bluetooth service <code>0x7802</code> are discovered too and may work. If you have one, please <a href="https://github.com/Zehir/terraillon-ble/issues/new?template=new_scale.yml">report your scale</a>, working or not.</p>
+
+  <h2>Installation</h2>
+  <p>You need Home Assistant 2025.1 or later, <a href="https://hacs.xyz/">HACS</a>, and Bluetooth near the scale: a local adapter or an <a href="https://esphome.io/components/bluetooth_proxy.html">ESPHome Bluetooth proxy</a>.</p>
+  <ol>
+    <li>In HACS, add <code>https://github.com/Zehir/terraillon-ble</code> as a custom repository, category Integration.</li>
+    <li>Install Terraillon BLE and restart Home Assistant.</li>
+    <li>Step on the scale to wake it up. It appears under Settings → Devices &amp; services.</li>
+    <li>Pair it once: hold the UNIT button on the back until the display shows <code>Pa</code>.</li>
+  </ol>
+
+  <h2>Questions</h2>
+  <h3>Do I need the Terraillon app or an account?</h3>
+  <p>No. Home Assistant talks to the scale directly over Bluetooth.</p>
+  <h3>Does it report body fat or other body composition values?</h3>
+  <p>No, only the weight and the time of the weighing.</p>
+  <h3>Can several people use the same scale?</h3>
+  <p>Yes, with an automation that sorts weighings by weight range. There is <a href="https://github.com/Zehir/terraillon-ble#entities-and-events">an example in the README</a>.</p>
+</main>
+<footer><div class="wrap">Terraillon BLE is MIT licensed and is not affiliated with Terraillon. <a href="https://github.com/Zehir/terraillon-ble/blob/main/CREDITS.md">Credits</a></div></footer>
+</body>
+</html>

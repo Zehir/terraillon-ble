@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terraillon BLE : pèse-personne Terraillon dans Home Assistant</title>
+<meta name="description" content="Intégration Home Assistant gratuite pour les pèse-personnes connectés Terraillon en Bluetooth (Web Coach One, CS4123PB). En local, sans application ni cloud.">
+<link rel="canonical" href="https://zehir.github.io/terraillon-ble/fr/">
+<link rel="alternate" hreflang="en" href="https://zehir.github.io/terraillon-ble/">
+<link rel="alternate" hreflang="fr" href="https://zehir.github.io/terraillon-ble/fr/">
+<link rel="alternate" hreflang="x-default" href="https://zehir.github.io/terraillon-ble/">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Terraillon BLE pour Home Assistant">
+<meta property="og:description" content="Votre balance Bluetooth Terraillon dans Home Assistant, en local.">
+<meta property="og:url" content="https://zehir.github.io/terraillon-ble/fr/">
+<meta property="og:image" content="https://zehir.github.io/terraillon-ble/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header><div class="wrap">
+  <p class="lang"><a href="../" hreflang="en" lang="en">English</a></p>
+  <div class="hero">
+    <img src="../icon.svg" alt="" width="140" height="140">
+    <div>
+      <h1>Votre pèse-personne Terraillon dans Home Assistant</h1>
+      <p>Terraillon BLE est une intégration gratuite et open source qui lit votre poids directement sur la balance, en Bluetooth. Sans application Terraillon ni cloud.</p>
+      <div class="actions">
+        <a class="button main" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Zehir&amp;repository=terraillon-ble&amp;category=integration">Ouvrir dans HACS</a>
+        <a class="button" href="https://github.com/Zehir/terraillon-ble">Voir sur GitHub</a>
+      </div>
+    </div>
+  </div>
+</div></header>
+<main class="wrap">
+  <h2>Ce que vous obtenez</h2>
+  <ul>
+    <li>Un capteur <strong>Poids</strong> en kilogrammes et un capteur <strong>Dernière pesée</strong> avec la date et l'heure.</li>
+    <li>Un événement à chaque pesée, y compris celles que la balance a gardées en mémoire quand Home Assistant était hors de portée. Il permet de répartir les pesées entre plusieurs personnes.</li>
+    <li>La détection automatique de la balance quand vous montez dessus.</li>
+  </ul>
+
+  <h2>Balances compatibles</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Modèle</th><th>Référence</th><th>État</th></tr></thead>
+    <tbody><tr><td>Terraillon Web Coach One</td><td>CS4123PB</td><td>Testée</td></tr></tbody>
+  </table></div>
+  <p>Les autres balances Terraillon qui annoncent le service Bluetooth <code>0x7802</code> sont aussi détectées et peuvent fonctionner. Si vous en avez une, <a href="https://github.com/Zehir/terraillon-ble/issues/new?template=new_scale.yml">signalez votre modèle</a>, que ça marche ou non.</p>
+
+  <h2>Installation</h2>
+  <p>Il faut Home Assistant 2025.1 ou plus récent, <a href="https://hacs.xyz/">HACS</a> et du Bluetooth à portée de la balance : un adaptateur local ou un <a href="https://esphome.io/components/bluetooth_proxy.html">proxy Bluetooth ESPHome</a>.</p>
+  <ol>
+    <li>Dans HACS, ajoutez <code>https://github.com/Zehir/terraillon-ble</code> comme dépôt personnalisé, catégorie Intégration.</li>
+    <li>Installez Terraillon BLE, puis redémarrez Home Assistant.</li>
+    <li>Montez sur la balance pour la réveiller. Elle apparaît dans Paramètres → Appareils et services.</li>
+    <li>Appairez-la une seule fois : maintenez le bouton UNIT, au dos, jusqu'à ce que l'écran affiche <code>Pa</code>.</li>
+  </ol>
+
+  <h2>Questions</h2>
+  <h3>Faut-il l'application Terraillon ou un compte ?</h3>
+  <p>Non. Home Assistant communique directement avec la balance en Bluetooth.</p>
+  <h3>Est-ce que la masse grasse ou l'IMC remontent ?</h3>
+  <p>Non, seulement le poids et l'heure de la pesée.</p>
+  <h3>Peut-on utiliser la balance à plusieurs ?</h3>
+  <p>Oui, avec une automatisation qui trie les pesées par plage de poids. Il y a <a href="https://github.com/Zehir/terraillon-ble#entities-and-events">un exemple dans le README</a> (en anglais).</p>
+</main>
+<footer><div class="wrap">Terraillon BLE est sous licence MIT et n'est pas affilié à Terraillon. <a href="https://github.com/Zehir/terraillon-ble/blob/main/CREDITS.md">Crédits</a></div></footer>
+</body>
+</html>
