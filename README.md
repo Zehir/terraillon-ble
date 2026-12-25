@@ -115,6 +115,15 @@ logger:
 
 Each session logs the scale's services, every frame received and sent.
 
+## Community
+
+Questions, feedback or a scale to share? Join the discussion:
+
+- [Home Assistant community forum thread](https://community.home-assistant.io/t/terraillon-ble-local-bluetooth-integration-for-terraillon-bathroom-scales-web-coach-one/1041272)
+- [Reddit post on r/homeassistant](https://www.reddit.com/r/homeassistant/comments/1ytdzpw/i_made_a_fully_local_bluetooth_integration_for/)
+
+Bugs and scale reports go to [GitHub issues](https://github.com/Zehir/terraillon-ble/issues).
+
 ## Support
 
 If this integration is useful to you, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Zehir).
