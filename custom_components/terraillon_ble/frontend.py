@@ -26,7 +26,6 @@ from .const import (
 from .history import WeighingHistory
 
 SCRIPT = Path(__file__).parent / "www" / "terraillon-ble.js"
-MAX_ASSIGNED = 500  # assigned weighings sent in full to the card, for its list
 
 
 async def async_setup_frontend(hass: HomeAssistant) -> None:
@@ -48,30 +47,26 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
 
 
 def _state(history: WeighingHistory) -> dict[str, Any]:
-    weighings = []
-    assigned = 0
-    # All the weighings of each person, in short: time and weight, oldest first.
-    points: dict[str, list[tuple[int, float]]] = {p[CONF_ID]: [] for p in history.persons}
+    # Weighings are sent in short, all of them being needed for the graphs:
+    # time, weight, id, and scale as an index in "scales". Oldest first.
+    scales: dict[str, int] = {}
+    points: dict[str | None, list[tuple[int, float, str, int]]] = {
+        None: [],
+        **{person_id: [] for person_id in history.people},
+    }
+    names = []
     for w in history.weighings:
-        if w.person_id in points:
-            points[w.person_id].append((int(w.timestamp.timestamp()), w.weight))
-    for w in reversed(history.weighings):
-        if w.person_id is not None:
-            assigned += 1
-            if assigned > MAX_ASSIGNED:
-                continue
-        weighings.append(
-            {
-                "id": w.id,
-                "timestamp": w.timestamp.isoformat(),
-                "weight": w.weight,
-                "person_id": w.person_id,
-                "scale": history.scale_name(w),
-            }
+        if w.scale not in scales:
+            scales[w.scale] = len(scales)
+            names.append(history.scale_name(w))
+        points[w.person_id].append(
+            (int(w.timestamp.timestamp()), w.weight, w.id, scales[w.scale])
         )
     return {
         "tolerance": history.tolerance,
         "show_person_weight": history.show_person_weight,
+        "scales": names,
+        "unassigned": points[None],
         "people": [
             {
                 "id": p[CONF_ID],
@@ -81,8 +76,6 @@ def _state(history: WeighingHistory) -> dict[str, Any]:
             }
             for p in history.persons
         ],
-        "weighings": weighings,
-        "several_scales": len({w.scale for w in history.weighings}) > 1,
     }
 
 

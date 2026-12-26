@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
@@ -260,12 +259,16 @@ async def test_card_data(hass, hass_ws_client):
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     assert (await client.receive_json())["success"]
     scale = (await client.receive_json())["event"]
-    assert scale["people"] == [{**ALICE, "points": [[int(T0.timestamp()), 60]]}]
-    assert [(w["weight"], w["person_id"]) for w in scale["weighings"]] == [(70, None), (60, "a1")]
+    assert scale["people"] == [
+        {**ALICE, "points": [[int(T0.timestamp()), 60, history.weighings[0].id, 0]]}
+    ]
+    assert [point[1] for point in scale["unassigned"]] == [70]
+    assert scale["scales"] == ["Scale"]
 
     history.async_assign([history.latest.id], "a1")
     scale = (await client.receive_json())["event"]
-    assert [w["person_id"] for w in scale["weighings"]] == ["a1", "a1"]
+    assert scale["unassigned"] == []
+    assert [point[1] for point in scale["people"][0]["points"]] == [60, 70]
 
     await option(hass, entry, "add_person", {"name": "Bob"})
     scale = (await client.receive_json())["event"]
@@ -352,7 +355,7 @@ async def test_people_are_shared_by_the_scales(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     await client.receive_json()
-    assert (await client.receive_json())["event"]["several_scales"]
+    assert (await client.receive_json())["event"]["scales"] == ["Scale", "Guest scale"]
 
 
 @pytest.mark.parametrize("how", ["remove", "disable"])
@@ -403,15 +406,3 @@ async def test_entity_ids_are_in_english(hass, language, name):
     }
     # Names are still translated.
     assert hass.states.get("sensor.weighings_weight_alice").name.endswith(f"{name} Alice")
-
-
-async def test_graph_has_every_weighing(hass, hass_ws_client):
-    entry = await setup(hass, [ALICE])
-    with patch("custom_components.terraillon_ble.frontend.MAX_ASSIGNED", 2):
-        weigh(entry, 60, 61, 62, 63)
-        client = await hass_ws_client(hass)
-        await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
-        await client.receive_json()
-        data = (await client.receive_json())["event"]
-    assert [w["weight"] for w in data["weighings"]] == [63, 62]
-    assert [weight for _, weight in data["people"][0]["points"]] == [60, 61, 62, 63]
