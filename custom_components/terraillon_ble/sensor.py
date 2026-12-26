@@ -13,14 +13,27 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import UnitOfMass
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
+from homeassistant.helpers.device_registry import (
+    CONNECTION_BLUETOOTH,
+    DeviceEntryType,
+    DeviceInfo,
+)
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import TerraillonConfigEntry
 from .const import DOMAIN, PANEL_PATH, SIGNAL_HISTORY, SIGNAL_MEASUREMENT
+from .history import WeighingHistory
 from .scale import Measurement
+
+# Common to all the scales.
+PEOPLE_DEVICE = DeviceInfo(
+    identifiers={(DOMAIN, "people")},
+    configuration_url=f"homeassistant://{PANEL_PATH}",
+    entry_type=DeviceEntryType.SERVICE,
+    translation_key="people",
+)
 
 
 async def async_setup_entry(
@@ -33,9 +46,12 @@ async def async_setup_entry(
         WeightSensor(entry, address),
         LastWeighingSensor(entry, address),
     ]
-    if people := entry.runtime_data.history.people:
-        entities.append(UnassignedSensor(entry))
-        entities.extend(PersonWeightSensor(entry, pid, name) for pid, name in people.items())
+    history = entry.runtime_data.history
+    if history.people and history.owner_id == entry.entry_id:
+        entities.append(UnassignedSensor(history))
+        entities.extend(
+            PersonWeightSensor(history, pid, name) for pid, name in history.people.items()
+        )
     async_add_entities(entities)
 
 
@@ -111,28 +127,20 @@ class _HistorySensor(SensorEntity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _attr_device_info = PEOPLE_DEVICE
 
-    def __init__(self, entry: TerraillonConfigEntry) -> None:
-        self._entry = entry
-        self._history = entry.runtime_data.history
-        self._attr_device_info = device_info(entry)
+    def __init__(self, history: WeighingHistory) -> None:
+        self._history = history
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                SIGNAL_HISTORY.format(self._entry.entry_id),
-                self.async_write_ha_state,
-            )
+            async_dispatcher_connect(self.hass, SIGNAL_HISTORY, self.async_write_ha_state)
         )
 
 
 class UnassignedSensor(_HistorySensor):
     _attr_translation_key = "unassigned"
-
-    def __init__(self, entry: TerraillonConfigEntry) -> None:
-        super().__init__(entry)
-        self._attr_unique_id = f"{entry.runtime_data.address}_unassigned"
+    _attr_unique_id = "unassigned"
 
     @property
     def native_value(self) -> int:
@@ -147,10 +155,10 @@ class PersonWeightSensor(_HistorySensor):
     _attr_native_unit_of_measurement = UnitOfMass.KILOGRAMS
     _attr_suggested_display_precision = 1
 
-    def __init__(self, entry: TerraillonConfigEntry, person_id: str, name: str) -> None:
-        super().__init__(entry)
+    def __init__(self, history: WeighingHistory, person_id: str, name: str) -> None:
+        super().__init__(history)
         self._person_id = person_id
-        self._attr_unique_id = f"{entry.runtime_data.address}_person_{person_id}_weight"
+        self._attr_unique_id = f"person_{person_id}_weight"
         self._attr_translation_placeholders = {"person": name}
 
     @property

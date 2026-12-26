@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- One history per person: add people in the integration's options. Weighings are
+- One history per person, shared by all the scales: add people on the weighings
+  page or in the integration's options. Weighings are
   assigned on their own when a single person matches, and wait to be assigned
   otherwise.
 - Assign, correct or delete weighings from the options, with the

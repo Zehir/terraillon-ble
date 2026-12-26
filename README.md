@@ -82,7 +82,7 @@ person: Alice
 
 ## People
 
-One history per person, kept by the integration. On the [page of the scale](#page-and-card), or under **Settings → Devices & services → Terraillon BLE → Configure**, you can:
+One history per person, kept by the integration and shared by all your scales: whichever scale someone uses, the weighing goes to the same history. On the [weighings page](#page-and-card), or under **Settings → Devices & services → Terraillon BLE → Configure**, you can:
 
 - **Add, edit or remove a person.** An approximate weight helps to recognize them until their first weighing.
 - **Assign or delete weighings.** Pick one or more weighings, then who they belong to, or delete them.
@@ -90,13 +90,13 @@ One history per person, kept by the integration. On the [page of the scale](#pag
 
 A new weighing is assigned on its own when a single person's weight, taken from their closest weighing in time, is within the tolerance. When several people match, or none, it waits for you to assign it. The same goes while someone's weight is unknown (no weighing and no approximate weight).
 
-Once there is at least one person, the scale also gets:
+Once there is at least one person, a **Weighings** device appears with:
 
 | Entity | Description |
 |---|---|
-| `sensor.<name>_weight_<person>` | Latest weight of this person (kg) |
-| `sensor.<name>_weighings_to_assign` | Number of weighings assigned to nobody |
-| `select.<name>_last_weighing_by` | Who the latest weighing belongs to: pick someone to assign or correct it from a dashboard |
+| `sensor.weighings_weight_<person>` | Latest weight of this person (kg) |
+| `sensor.weighings_weighings_to_assign` | Number of weighings assigned to nobody |
+| `select.weighings_last_weighing_by` | Who the latest weighing belongs to: pick someone to assign or correct it from a dashboard |
 
 (Entity IDs follow the language of Home Assistant.)
 
@@ -110,14 +110,13 @@ The same content is available as a dashboard card, **Terraillon BLE** in the car
 type: custom:terraillon-ble-card
 title: Weighings        # optional
 show_person_weight: false   # optional, hide the weight under each name when assigning
-entry_id: 01ABC...      # optional, to show a single scale
 ```
 
 The page and the card are not limited to administrators: every user of Home Assistant can see, assign and delete weighings there. Only administrators can change the settings.
 
 ### Graphs
 
-Each person has a long-term statistic, `<name> <person>`, to show with a **Statistics graph** card. It uses the real time of each weighing and follows corrections: a deleted or reassigned weighing disappears from it. The state history of the sensor (History panel) can't be rewritten and keeps the wrong value until Home Assistant purges it, after 10 days by default.
+Each person has a long-term statistic, `<person> (Terraillon BLE)`, to show with a **Statistics graph** card. It uses the real time of each weighing and follows corrections: a deleted or reassigned weighing disappears from it. The state history of the sensor (History panel) can't be rewritten and keeps the wrong value until Home Assistant purges it, after 10 days by default.
 
 ### Actions
 

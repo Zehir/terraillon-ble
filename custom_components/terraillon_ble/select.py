@@ -11,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import TerraillonConfigEntry
 from .const import SIGNAL_HISTORY
-from .sensor import device_info
+from .history import WeighingHistory
+from .sensor import PEOPLE_DEVICE
 
 
 async def async_setup_entry(
@@ -19,8 +20,9 @@ async def async_setup_entry(
     entry: TerraillonConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    if entry.runtime_data.history.people:
-        async_add_entities([LastPersonSelect(entry)])
+    history = entry.runtime_data.history
+    if history.people and history.owner_id == entry.entry_id:
+        async_add_entities([LastPersonSelect(history)])
 
 
 class LastPersonSelect(SelectEntity):
@@ -29,21 +31,16 @@ class LastPersonSelect(SelectEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_translation_key = "last_person"
+    _attr_unique_id = "last_person"
+    _attr_device_info = PEOPLE_DEVICE
 
-    def __init__(self, entry: TerraillonConfigEntry) -> None:
-        self._entry = entry
-        self._history = entry.runtime_data.history
-        self._attr_unique_id = f"{entry.runtime_data.address}_last_person"
-        self._attr_device_info = device_info(entry)
-        self._attr_options = list(self._history.people.values())
+    def __init__(self, history: WeighingHistory) -> None:
+        self._history = history
+        self._attr_options = list(history.people.values())
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                SIGNAL_HISTORY.format(self._entry.entry_id),
-                self.async_write_ha_state,
-            )
+            async_dispatcher_connect(self.hass, SIGNAL_HISTORY, self.async_write_ha_state)
         )
 
     @property

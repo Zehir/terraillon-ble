@@ -10,7 +10,7 @@ const TEXTS = {
     remove: "Delete",
     confirm: "Delete?",
     more: "Show more",
-    empty: "No weighing yet: step on the scale.",
+    empty: "No weighing yet: step on the data.",
     noPeople: "Add people to assign the weighings.",
     settings: "Settings",
     people: "People",
@@ -29,7 +29,6 @@ const TEXTS = {
     weighings: "weighings",
     showWeight: "Show each person's weight on the buttons to assign",
     cardTitle: "Title",
-    cardScale: "Scale (all by default)",
     tolerance: "Tolerance (kg)",
     toleranceHelp:
       "A weighing is assigned on its own when a single person's weight is within this distance.",
@@ -68,7 +67,6 @@ const TEXTS = {
     weighings: "pesées",
     showWeight: "Afficher le poids de chaque personne sur les boutons d'attribution",
     cardTitle: "Titre",
-    cardScale: "Balance (toutes par défaut)",
     tolerance: "Tolérance (kg)",
     toleranceHelp:
       "Une pesée est attribuée automatiquement quand le poids d'une seule personne est à moins de cet écart.",
@@ -194,14 +192,14 @@ class TerraillonBleCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
-    this._scales = null;
-    this._filters = {}; // scale -> person id, or null for everyone
-    this._shown = {}; // scale -> number of rows
+    this._data = null;
+    this._filter = null; // person id, or null for everyone
+    this._shown = {}; // list -> number of rows
     this._confirming = null;
     this._busy = false;
     this._error = null;
     this._form = null; // person being added or edited, with what was typed
-    this._settingsDraft = {}; // scale -> settings being changed
+    this._settingsDraft = null; // settings being changed
   }
 
   static getStubConfig() {
@@ -213,13 +211,11 @@ class TerraillonBleCard extends HTMLElement {
     const texts = TEXTS[(document.documentElement.lang || "en").split("-")[0]] || TEXTS.en;
     const labels = {
       title: texts.cardTitle,
-      entry_id: texts.cardScale,
       show_person_weight: texts.showWeight,
     };
     return {
       schema: [
         { name: "title", selector: { text: {} } },
-        { name: "entry_id", selector: { config_entry: { integration: "terraillon_ble" } } },
         { name: "show_person_weight", selector: { boolean: {} } },
       ],
       computeLabel: (schema) => labels[schema.name],
@@ -263,7 +259,7 @@ class TerraillonBleCard extends HTMLElement {
     this._unsubscribe();
     const subscription = this._hass.connection.subscribeMessage(
       (message) => {
-        this._scales = message.scales;
+        this._data = message;
         this._render();
       },
       { type: "terraillon_ble/subscribe" }
@@ -367,11 +363,17 @@ class TerraillonBleCard extends HTMLElement {
     return new Intl.DateTimeFormat(this._language, options).format(date);
   }
 
+  /** When, and on which scale if there are several. */
+  _details(data, weighing) {
+    const date = this._date(weighing.timestamp);
+    return data.several_scales && weighing.scale ? `${date} · ${weighing.scale}` : date;
+  }
+
   /** Weight of this person around that time, to help recognize them. */
-  _usual(scale, person, weighing) {
+  _usual(data, person, weighing) {
     const when = Date.parse(weighing.timestamp);
     let best = null;
-    for (const other of scale.weighings) {
+    for (const other of data.weighings) {
       if (other.person_id !== person.id) continue;
       const gap = Math.abs(Date.parse(other.timestamp) - when);
       if (!best || gap < best.gap) best = { gap, weight: other.weight };
@@ -385,18 +387,11 @@ class TerraillonBleCard extends HTMLElement {
     if (!this._hass) return;
     // Keep the keyboard focus on the same control.
     const focused = this.shadowRoot.activeElement?.dataset.key;
-    const scales = (this._scales || []).filter(
-      (scale) => !this._config.entry_id || scale.entry_id === this._config.entry_id
-    );
-    const cards = scales.flatMap((scale) => {
-      const several = scales.length > 1;
-      const weighings = this._scale(scale, several);
-      if (!this._config.page || !this._hass.user?.is_admin) return [weighings];
-      const settings = this._settings(scale, several);
-      return scale.people.length ? [weighings, settings] : [settings, weighings];
-    });
-    if (!cards.length) {
-      cards.push(el("ha-card", {}, this._scales ? el("p", { textContent: this._text("empty") }) : null));
+    const data = this._data;
+    const cards = data ? [this._weighings(data)] : [el("ha-card")];
+    if (data && this._config.page && this._hass.user?.is_admin) {
+      // Without anyone, start with adding people.
+      cards.splice(data.people.length ? 1 : 0, 0, this._settings(data));
     }
     if (this._error) {
       cards[0].prepend(el("p", { className: "error", role: "alert", textContent: this._error }));
@@ -415,35 +410,33 @@ class TerraillonBleCard extends HTMLElement {
     return node;
   }
 
-  _scale(scale, several) {
+  _weighings(data) {
     const card = el("ha-card");
-    const title = this._config.title ?? (this._config.page && !several ? "" : this._text("title"));
-    if (several || title) {
-      card.append(el("h2", { textContent: several ? scale.title : title }));
-    }
-    if (!scale.people.length) {
+    const title = this._config.title ?? (this._config.page ? "" : this._text("title"));
+    if (title) card.append(el("h2", { textContent: title }));
+    if (!data.people.length) {
       card.append(el("p", { textContent: this._text("noPeople") }));
     }
 
-    const pending = scale.people.length ? scale.weighings.filter((w) => !w.person_id) : [];
+    const pending = data.people.length ? data.weighings.filter((w) => !w.person_id) : [];
     if (pending.length) {
       card.append(el("h3", { textContent: `${this._text("toAssign")} (${pending.length})` }));
-      const shown = this._shown[`${scale.entry_id}-pending`] || PAGE_SIZE;
-      card.append(...pending.slice(0, shown).map((w) => this._pending(scale, w)));
-      if (pending.length > shown) card.append(this._more(`${scale.entry_id}-pending`, shown));
+      const shown = this._shown.pending || PAGE_SIZE;
+      card.append(...pending.slice(0, shown).map((w) => this._pending(data, w)));
+      if (pending.length > shown) card.append(this._more("pending", shown));
     }
 
-    if (!scale.weighings.length) {
+    if (!data.weighings.length) {
       card.append(el("p", { textContent: this._text("empty") }));
     } else {
       card.append(el("h3", { textContent: this._text("history") }));
-      this._history(card, scale);
+      this._history(card, data);
     }
 
     if (this._hass.user?.is_admin && !this._config.page) {
       card.append(
         el("div", { className: "actions" },
-          this._control("button", `settings-${scale.entry_id}`, {
+          this._control("button", "settings", {
             textContent: this._text("settings"),
             onclick: () => navigate(PAGE),
           })
@@ -469,14 +462,13 @@ class TerraillonBleCard extends HTMLElement {
       : new Intl.NumberFormat(this._language, { useGrouping: false }).format(number);
   }
 
-  _settings(scale, several) {
+  _settings(data) {
     const card = el("ha-card");
-    if (several) card.append(el("h2", { textContent: scale.title }));
     card.append(el("h3", { textContent: this._text("people") }));
-    const form = this._form?.entry_id === scale.entry_id ? this._form : null;
-    for (const person of scale.people) {
+    const form = this._form;
+    for (const person of data.people) {
       card.append(
-        form?.person_id === person.id ? this._personForm(form, person) : this._person(scale, person)
+        form?.person_id === person.id ? this._personForm(form, person) : this._person(data, person)
       );
     }
     if (form && !form.person_id) {
@@ -484,14 +476,14 @@ class TerraillonBleCard extends HTMLElement {
     } else {
       card.append(
         el("div", { className: "actions" },
-          this._control("button", `add-${scale.entry_id}`, {
+          this._control("button", "add", {
             textContent: this._text("add"),
-            onclick: () => this._open({ entry_id: scale.entry_id, name: "", weight: "" }),
+            onclick: () => this._open({ name: "", weight: "" }),
           })
         )
       );
     }
-    card.append(el("h3", { textContent: this._text("settings") }), this._settingsForm(scale));
+    card.append(el("h3", { textContent: this._text("settings") }), this._settingsForm(data));
     return card;
   }
 
@@ -503,9 +495,9 @@ class TerraillonBleCard extends HTMLElement {
     [...this.shadowRoot.querySelectorAll("input")].find((i) => i.dataset.key === key)?.focus();
   }
 
-  _person(scale, person) {
+  _person(data, person) {
     const details = [`${person.weighings} ${this._text(person.weighings < 2 ? "weighing" : "weighings")}`];
-    const usual = this._usual(scale, person, { timestamp: new Date().toISOString() });
+    const usual = this._usual(data, person, { timestamp: new Date().toISOString() });
     if (usual != null) details.unshift(`~ ${this._weight(usual)}`);
     return el("div", { className: "row line" },
       el("div", { className: "grow" },
@@ -517,7 +509,6 @@ class TerraillonBleCard extends HTMLElement {
         "aria-label": `${this._text("edit")} ${person.name}`,
         onclick: () =>
           this._open({
-            entry_id: scale.entry_id,
             person_id: person.id,
             name: person.name,
             weight: this._typed(person.approximate_weight),
@@ -543,8 +534,7 @@ class TerraillonBleCard extends HTMLElement {
     const close = () => {
       this._form = null;
     };
-    const target = { entry_id: form.entry_id };
-    if (person) target.person_id = person.id;
+    const target = person ? { person_id: person.id } : {};
     const node = el("form", {
       onsubmit: (event) => {
         event.preventDefault();
@@ -620,14 +610,13 @@ class TerraillonBleCard extends HTMLElement {
     });
   }
 
-  _settingsForm(scale) {
-    const id = scale.entry_id;
-    const draft = this._settingsDraft[id] || {
-      tolerance: this._typed(scale.tolerance),
-      show: scale.show_person_weight,
+  _settingsForm(data) {
+    const draft = this._settingsDraft || {
+      tolerance: this._typed(data.tolerance),
+      show: data.show_person_weight,
     };
     const change = (changes) => {
-      this._settingsDraft[id] = Object.assign(draft, changes);
+      this._settingsDraft = Object.assign(draft, changes);
     };
     const submit = (event) => {
       event.preventDefault();
@@ -638,18 +627,20 @@ class TerraillonBleCard extends HTMLElement {
       }
       this._set(
         "save_settings",
-        { entry_id: id, tolerance, show_person_weight: draft.show },
-        () => delete this._settingsDraft[id]
+        { tolerance, show_person_weight: draft.show },
+        () => {
+          this._settingsDraft = null;
+        }
       );
     };
     return el("form", { onsubmit: submit },
       this._field(
-        `tolerance-${id}`, "tolerance", "toleranceHelp", draft.tolerance,
+        "tolerance", "tolerance", "toleranceHelp", draft.tolerance,
         (tolerance) => change({ tolerance }),
         { inputMode: "decimal" }
       ),
       el("label", { className: "check" },
-        this._control("input", `show-${id}`, {
+        this._control("input", "show", {
           type: "checkbox",
           checked: draft.show,
           onchange: (event) => change({ show: event.target.checked }),
@@ -657,7 +648,7 @@ class TerraillonBleCard extends HTMLElement {
         this._text("showWeight")
       ),
       el("div", { className: "actions" },
-        this._control("button", `save-settings-${id}`, {
+        this._control("button", "save-settings", {
           className: "main",
           type: "submit",
           textContent: this._text("save"),
@@ -666,11 +657,11 @@ class TerraillonBleCard extends HTMLElement {
     );
   }
 
-  _pending(scale, weighing) {
+  _pending(data, weighing) {
     // The card has its own choice, the page's one applies otherwise.
-    const showWeight = this._config.show_person_weight ?? scale.show_person_weight;
-    const buttons = scale.people.map((person) => {
-      const usual = showWeight ? this._usual(scale, person, weighing) : null;
+    const showWeight = this._config.show_person_weight ?? data.show_person_weight;
+    const buttons = data.people.map((person) => {
+      const usual = showWeight ? this._usual(data, person, weighing) : null;
       return this._control(
         "button",
         `assign-${weighing.id}-${person.id}`,
@@ -683,7 +674,7 @@ class TerraillonBleCard extends HTMLElement {
       el("div", { className: "line" },
         el("div", { className: "grow" },
           el("div", { className: "weight", textContent: this._weight(weighing.weight) }),
-          el("div", { className: "date", textContent: this._date(weighing.timestamp) })
+          el("div", { className: "date", textContent: this._details(data, weighing) })
         ),
         this._deleteButton(weighing, "pending")
       ),
@@ -691,17 +682,17 @@ class TerraillonBleCard extends HTMLElement {
     );
   }
 
-  _history(card, scale) {
-    let filter = this._filters[scale.entry_id] ?? null;
-    if (!scale.people.some((person) => person.id === filter)) filter = null;
-    if (scale.people.length > 1) {
-      const chips = [{ id: null, name: this._text("all") }, ...scale.people].map((person) =>
-        this._control("button", `filter-${scale.entry_id}-${person.id}`, {
+  _history(card, data) {
+    let filter = this._filter;
+    if (!data.people.some((person) => person.id === filter)) filter = null;
+    if (data.people.length > 1) {
+      const chips = [{ id: null, name: this._text("all") }, ...data.people].map((person) =>
+        this._control("button", `filter-${person.id}`, {
           textContent: person.name,
           "aria-pressed": String(person.id === filter),
           onclick: () => {
-            this._filters[scale.entry_id] = person.id;
-            delete this._shown[scale.entry_id];
+            this._filter = person.id;
+            delete this._shown.history;
             this._render();
           },
         })
@@ -709,19 +700,19 @@ class TerraillonBleCard extends HTMLElement {
       card.append(el("div", { className: "chips" }, ...chips));
     }
 
-    const rows = scale.weighings.filter((w) => filter === null || w.person_id === filter);
-    const shown = this._shown[scale.entry_id] || PAGE_SIZE;
+    const rows = data.weighings.filter((w) => filter === null || w.person_id === filter);
+    const shown = this._shown.history || PAGE_SIZE;
     for (const weighing of rows.slice(0, shown)) {
       let person = null;
-      if (scale.people.length) {
+      if (data.people.length) {
         person = this._control("select", `person-${weighing.id}`, {
           "aria-label": `${this._text("whose")} ${this._weight(weighing.weight)}`,
           onchange: (event) =>
-            this._assign(weighing, scale.people.find((p) => p.id === event.target.value)),
+            this._assign(weighing, data.people.find((p) => p.id === event.target.value)),
         });
         person.append(
           el("option", { value: "", textContent: this._text("toAssign") }),
-          ...scale.people.map((p) => el("option", { value: p.id, textContent: p.name }))
+          ...data.people.map((p) => el("option", { value: p.id, textContent: p.name }))
         );
         person.value = weighing.person_id || "";
       }
@@ -729,14 +720,14 @@ class TerraillonBleCard extends HTMLElement {
         el("div", { className: "row line" },
           el("div", { className: "grow" },
             el("div", { className: "weight", textContent: this._weight(weighing.weight) }),
-            el("div", { className: "date", textContent: this._date(weighing.timestamp) })
+            el("div", { className: "date", textContent: this._details(data, weighing) })
           ),
           person,
           this._deleteButton(weighing, "row")
         )
       );
     }
-    if (rows.length > shown) card.append(this._more(scale.entry_id, shown));
+    if (rows.length > shown) card.append(this._more("history", shown));
   }
 
   _more(key, shown) {

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-from uuid import uuid4
 
 import voluptuous as vol
 
@@ -22,13 +21,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from .const import (
-    CONF_APPROXIMATE_WEIGHT,
-    CONF_PEOPLE,
-    CONF_TOLERANCE,
-    DEFAULT_TOLERANCE,
-    DOMAIN,
-)
+from .const import CONF_APPROXIMATE_WEIGHT, CONF_TOLERANCE, DOMAIN
 from .history import Weighing, WeighingHistory
 
 CONF_ACTION = "action"
@@ -63,14 +56,15 @@ class TerraillonOptionsFlow(OptionsFlow):
 
     @property
     def _history(self) -> WeighingHistory:
-        return self.hass.data[DOMAIN][self.config_entry.entry_id]
+        return self.hass.data[DOMAIN]
 
     @property
     def _people(self) -> list[dict[str, Any]]:
-        return self.config_entry.options.get(CONF_PEOPLE, [])
+        return self._history.persons
 
-    def _save(self, **changes: Any) -> ConfigFlowResult:
-        return self.async_create_entry(data={**self.config_entry.options, **changes})
+    def _done(self) -> ConfigFlowResult:
+        """Everything is in the history, shared by the scales: no option to save."""
+        return self.async_create_entry(data=dict(self.config_entry.options))
 
     def _select(self, extra: list[str]) -> SelectSelector:
         """People, then fixed choices whose label comes from the translations."""
@@ -86,7 +80,7 @@ class TerraillonOptionsFlow(OptionsFlow):
         )
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self.config_entry.entry_id not in self.hass.data.get(DOMAIN, {}):
+        if DOMAIN not in self.hass.data:
             return self.async_abort(reason="not_loaded")
         steps = ["add_person"]
         if self._people:
@@ -128,8 +122,10 @@ class TerraillonOptionsFlow(OptionsFlow):
         if user_input is not None:
             name = user_input[CONF_NAME].strip()
             if not (errors := self._check_name(name)):
-                person = {**user_input, CONF_ID: uuid4().hex, CONF_NAME: name}
-                return self._save(**{CONF_PEOPLE: [*self._people, person]})
+                self._history.async_save_person(
+                    None, name, user_input.get(CONF_APPROXIMATE_WEIGHT)
+                )
+                return self._done()
         return self._person_form("add_person", user_input or {}, errors)
 
     async def async_step_edit_person(
@@ -151,14 +147,10 @@ class TerraillonOptionsFlow(OptionsFlow):
         if user_input is not None:
             name = user_input[CONF_NAME].strip()
             if not (errors := self._check_name(name, self._person_id)):
-                person = {**user_input, CONF_ID: self._person_id, CONF_NAME: name}
-                return self._save(
-                    **{
-                        CONF_PEOPLE: [
-                            person if p[CONF_ID] == self._person_id else p for p in self._people
-                        ]
-                    }
+                self._history.async_save_person(
+                    self._person_id, name, user_input.get(CONF_APPROXIMATE_WEIGHT)
                 )
+                return self._done()
         current = next(p for p in self._people if p[CONF_ID] == self._person_id)
         return self._person_form("edit_person_details", user_input or current, errors)
 
@@ -166,11 +158,10 @@ class TerraillonOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            person_id = user_input[CONF_PERSON]
-            self._history.async_forget_person(person_id, user_input[CONF_DELETE_WEIGHINGS])
-            return self._save(
-                **{CONF_PEOPLE: [p for p in self._people if p[CONF_ID] != person_id]}
+            self._history.async_remove_person(
+                user_input[CONF_PERSON], user_input[CONF_DELETE_WEIGHINGS]
             )
+            return self._done()
         return self.async_show_form(
             step_id="remove_person",
             data_schema=vol.Schema(
@@ -185,8 +176,11 @@ class TerraillonOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self._save(**user_input)
-        tolerance = self.config_entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE)
+            self._history.async_save_settings(
+                user_input[CONF_TOLERANCE], self._history.show_person_weight
+            )
+            return self._done()
+        tolerance = self._history.tolerance
         return self.async_show_form(
             step_id="settings",
             data_schema=vol.Schema(

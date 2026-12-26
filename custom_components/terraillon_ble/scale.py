@@ -285,7 +285,7 @@ class TerraillonScale:
         )
         latest = measurements[-1]
         for m in measurements:
-            weighing = self.history.async_add(m.weight, m.timestamp, m.raw)
+            weighing = self.history.async_add(self.address, m.weight, m.timestamp, m.raw)
             self.hass.bus.async_fire(
                 EVENT_MEASUREMENT,
                 {

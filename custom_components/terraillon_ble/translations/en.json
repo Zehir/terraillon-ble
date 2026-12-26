@@ -177,5 +177,10 @@
         }
       }
     }
+  },
+  "device": {
+    "people": {
+      "name": "Weighings"
+    }
   }
 }

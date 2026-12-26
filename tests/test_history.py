@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
@@ -12,6 +13,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.terraillon_ble.const import DOMAIN, EVENT_MEASUREMENT
+from custom_components.terraillon_ble.history import WeighingHistory
 from custom_components.terraillon_ble.scale import Measurement
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -20,16 +22,20 @@ ALICE = {"id": "a1", "name": "Alice", "approximate_weight": 60.0}
 BOB = {"id": "b1", "name": "Bob", "approximate_weight": 80.0}
 
 
-async def setup(hass, people=(ALICE, BOB), **options):
+async def add_scale(hass, title="Scale", address=ADDRESS):
     entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Scale",
-        unique_id=ADDRESS,
-        data={"address": ADDRESS},
-        options={"people": list(people), **options},
+        domain=DOMAIN, title=title, unique_id=address, data={"address": address}
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def setup(hass, people=(ALICE, BOB)):
+    entry = await add_scale(hass)
+    hass.data[DOMAIN].persons = list(people)
+    await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     return entry
 
@@ -60,7 +66,7 @@ async def stats(hass, person_id):
 
 
 def entity(hass, platform, suffix):
-    eid = er.async_get(hass).async_get_entity_id(platform, DOMAIN, f"{ADDRESS}_{suffix}")
+    eid = er.async_get(hass).async_get_entity_id(platform, DOMAIN, suffix)
     return hass.states.get(eid) if eid else None
 
 
@@ -164,7 +170,7 @@ async def test_people_through_the_options(hass):
     assert await stats(hass, pid) == [60.5]
 
     await option(hass, entry, "edit_person", {"person": pid}, {"name": "Alicia"})
-    assert entity(hass, "sensor", f"person_{pid}_weight").name == "Scale Weight Alicia"
+    assert entity(hass, "sensor", f"person_{pid}_weight").name == "Weighings Weight Alicia"
     assert owners(entry.runtime_data.history)[-1] == (60.5, "Alicia")
 
     await option(hass, entry, "remove_person", {"person": pid, "delete_weighings": False})
@@ -209,14 +215,15 @@ async def test_storage(hass, hass_storage):
     history = weigh(entry, 60, 70)
     history.async_delete([history.latest.id])
     await history._store.async_save(history._data())
-    key = f"{DOMAIN}.{entry.entry_id}"
+    key = DOMAIN
     assert key in hass_storage
 
     # As after a restart.
-    hass.data[DOMAIN].clear()
+    restarted = WeighingHistory(hass)
+    await restarted.async_load()
+    hass.data[DOMAIN] = restarted
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.runtime_data.history is not history
     assert owners(entry.runtime_data.history) == [(60, "Alice")]
     assert owners(weigh(entry, 60, 70)) == [(60, "Alice")]
     assert entity(hass, "sensor", "person_a1_weight").state == "60"
@@ -241,23 +248,24 @@ async def test_card_data(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     assert (await client.receive_json())["success"]
-    (scale,) = (await client.receive_json())["event"]["scales"]
+    scale = (await client.receive_json())["event"]
     assert scale["people"] == [{**ALICE, "weighings": 1}]
     assert [(w["weight"], w["person_id"]) for w in scale["weighings"]] == [(70, None), (60, "a1")]
 
     history.async_assign([history.latest.id], "a1")
-    (scale,) = (await client.receive_json())["event"]["scales"]
+    scale = (await client.receive_json())["event"]
     assert [w["person_id"] for w in scale["weighings"]] == ["a1", "a1"]
 
     await option(hass, entry, "add_person", {"name": "Bob"})
-    (scale,) = (await client.receive_json())["event"]["scales"]
+    scale = (await client.receive_json())["event"]
     assert [p["name"] for p in scale["people"]] == ["Alice", "Bob"]
 
 
 async def test_page(hass, hass_client):
     entry = await setup(hass)
-    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-    assert device.configuration_url == "homeassistant://terraillon-ble"
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert len(devices) == 2
+    assert {d.configuration_url for d in devices} == {"homeassistant://terraillon-ble"}
     panel = hass.data["frontend_panels"]["terraillon-ble"]
     assert panel.sidebar_title is None
     assert not panel.require_admin
@@ -274,7 +282,7 @@ async def test_settings_from_the_page(hass, hass_ws_client):
 
     async def call(command, **data):
         await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data}
+            {"type": f"{DOMAIN}/{command}", **data}
         )
         answer = await client.receive_json()
         await hass.async_block_till_done()
@@ -289,10 +297,10 @@ async def test_settings_from_the_page(hass, hass_ws_client):
     assert await call("save_person", name="Bob", person_id="nope") == "not_found"
 
     assert await call("save_person", name="Alicia", person_id=pid, approximate_weight=None) == "ok"
-    assert entry.options["people"] == [{"id": pid, "name": "Alicia"}]
+    assert history.persons == [{"id": pid, "name": "Alicia"}]
     assert await call("save_settings", tolerance=1.5, show_person_weight=False) == "ok"
-    assert entry.options["tolerance"] == 1.5
-    assert entry.options["show_person_weight"] is False
+    assert history.tolerance == 1.5
+    assert history.show_person_weight is False
     assert history.people == {pid: "Alicia"}
     assert await call("save_settings", tolerance=0, show_person_weight=True) == "invalid_format"
 
@@ -311,7 +319,51 @@ async def test_settings_are_for_administrators(hass, hass_ws_client, hass_read_o
         ("save_settings", {"tolerance": 1, "show_person_weight": False}),
     ):
         await client.send_json_auto_id(
-            {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data}
+            {"type": f"{DOMAIN}/{command}", **data}
         )
         assert (await client.receive_json())["error"]["code"] == "unauthorized"
-    assert len(entry.options["people"]) == 2
+    assert len(entry.runtime_data.history.persons) == 2
+
+
+async def test_people_are_shared_by_the_scales(hass, hass_ws_client):
+    first = await setup(hass)
+    second = await add_scale(hass, "Guest scale", "11:22:33:44:55:66")
+    history = weigh(first, 61)
+    assert second.runtime_data.history is history
+    # Recognized from the other scale, even with an identical frame.
+    weigh(second, 61, 63.5)
+    await hass.async_block_till_done()
+    assert owners(history) == [(61, "Alice"), (61, "Alice"), (63.5, "Alice")]
+    assert [history.scale_name(w) for w in history.weighings] == [
+        "Scale", "Guest scale", "Guest scale",
+    ]
+    assert entity(hass, "sensor", "person_a1_weight").state == "63.5"
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    await client.receive_json()
+    assert (await client.receive_json())["event"]["several_scales"]
+
+
+@pytest.mark.parametrize("how", ["remove", "disable"])
+async def test_common_entities_move_to_another_scale(hass, how):
+    first = await setup(hass)
+    second = await add_scale(hass, "Guest scale", "11:22:33:44:55:66")
+    history = weigh(first, 61)
+    before = entity(hass, "sensor", "person_a1_weight").entity_id
+    assert er.async_get(hass).async_get(before).config_entry_id == first.entry_id
+    if how == "remove":
+        await hass.config_entries.async_remove(first.entry_id)
+    else:
+        await hass.config_entries.async_set_disabled_by(
+            first.entry_id, ConfigEntryDisabler.USER
+        )
+    await hass.async_block_till_done()
+    after = entity(hass, "sensor", "person_a1_weight")
+    assert (after.entity_id, after.state) == (before, "61")
+    assert er.async_get(hass).async_get(before).config_entry_id == second.entry_id
+    assert owners(history) == [(61, "Alice")]
+    if how == "disable":  # comes back without taking them again
+        await hass.config_entries.async_set_disabled_by(first.entry_id, None)
+        await hass.async_block_till_done()
+        assert er.async_get(hass).async_get(before).config_entry_id == second.entry_id
+        assert hass.states.get(before).state == "61"

@@ -5,7 +5,6 @@ from __future__ import annotations
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 import voluptuous as vol
 
@@ -18,13 +17,11 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     CONF_APPROXIMATE_WEIGHT,
-    CONF_PEOPLE,
     CONF_SHOW_PERSON_WEIGHT,
     CONF_TOLERANCE,
-    DEFAULT_TOLERANCE,
     DOMAIN,
     PANEL_PATH,
-    SIGNAL_ANY_HISTORY,
+    SIGNAL_HISTORY,
 )
 from .history import WeighingHistory
 
@@ -50,7 +47,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, command)
 
 
-def _scale(history: WeighingHistory) -> dict[str, Any]:
+def _state(history: WeighingHistory) -> dict[str, Any]:
     weighings = []
     assigned = 0
     for w in reversed(history.weighings):
@@ -64,13 +61,12 @@ def _scale(history: WeighingHistory) -> dict[str, Any]:
                 "timestamp": w.timestamp.isoformat(),
                 "weight": w.weight,
                 "person_id": w.person_id,
+                "scale": history.scale_name(w),
             }
         )
     return {
-        "entry_id": history.entry.entry_id,
-        "title": history.entry.title,
-        "tolerance": history.entry.options.get(CONF_TOLERANCE, DEFAULT_TOLERANCE),
-        "show_person_weight": history.entry.options.get(CONF_SHOW_PERSON_WEIGHT, True),
+        "tolerance": history.tolerance,
+        "show_person_weight": history.show_person_weight,
         "people": [
             {
                 "id": p[CONF_ID],
@@ -78,9 +74,10 @@ def _scale(history: WeighingHistory) -> dict[str, Any]:
                 "approximate_weight": p.get(CONF_APPROXIMATE_WEIGHT),
                 "weighings": sum(w.person_id == p[CONF_ID] for w in history.weighings),
             }
-            for p in history.entry.options.get(CONF_PEOPLE, [])
+            for p in history.persons
         ],
         "weighings": weighings,
+        "several_scales": len({w.scale for w in history.weighings}) > 1,
     }
 
 
@@ -93,10 +90,9 @@ def ws_subscribe(
 
     @callback
     def send() -> None:
-        scales = [_scale(history) for history in hass.data[DOMAIN].values()]
-        connection.send_message(websocket_api.event_message(msg["id"], {"scales": scales}))
+        connection.send_message(websocket_api.event_message(msg["id"], _state(hass.data[DOMAIN])))
 
-    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_ANY_HISTORY, send)
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_HISTORY, send)
     connection.send_result(msg["id"])
     send()
 
@@ -104,26 +100,18 @@ def ws_subscribe(
 # Settings: same as the options of the integration, so administrators only.
 
 
-def _history(
+def _known_person(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> WeighingHistory | None:
-    """The scale of a command; answers with an error when it or the person is unknown."""
-    history = hass.data[DOMAIN].get(msg["entry_id"])
-    if history is None or msg.get("person_id") not in (None, *history.people):
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown scale or person")
-        return None
-    return history
-
-
-def _save(hass: HomeAssistant, history: WeighingHistory, **changes: Any) -> None:
-    entry = history.entry
-    hass.config_entries.async_update_entry(entry, options={**entry.options, **changes})
+) -> bool:
+    if msg.get("person_id") in (None, *hass.data[DOMAIN].people):
+        return True
+    connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown person")
+    return False
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/save_person",
-        vol.Required("entry_id"): str,
         vol.Optional("person_id"): str,
         vol.Required("name"): vol.All(str, vol.Strip),
         vol.Optional("approximate_weight"): vol.Any(
@@ -137,28 +125,20 @@ def ws_save_person(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Add a person, or edit the one given."""
-    if (history := _history(hass, connection, msg)) is None:
+    if not _known_person(hass, connection, msg):
         return
+    history: WeighingHistory = hass.data[DOMAIN]
     person_id = msg.get("person_id")
     if error := history.name_error(msg["name"], person_id):
         connection.send_error(msg["id"], error, error)
         return
-    person = {CONF_ID: person_id or uuid4().hex, CONF_NAME: msg["name"]}
-    if (weight := msg.get("approximate_weight")) is not None:
-        person[CONF_APPROXIMATE_WEIGHT] = weight
-    people = history.entry.options.get(CONF_PEOPLE, [])
-    if person_id is None:
-        people = [*people, person]
-    else:
-        people = [person if p[CONF_ID] == person_id else p for p in people]
-    _save(hass, history, **{CONF_PEOPLE: people})
+    history.async_save_person(person_id, msg["name"], msg.get("approximate_weight"))
     connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/remove_person",
-        vol.Required("entry_id"): str,
         vol.Required("person_id"): str,
         vol.Required("delete_weighings"): bool,
     }
@@ -168,18 +148,15 @@ def ws_save_person(
 def ws_remove_person(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    if (history := _history(hass, connection, msg)) is None:
+    if not _known_person(hass, connection, msg):
         return
-    history.async_forget_person(msg["person_id"], msg["delete_weighings"])
-    people = [p for p in history.entry.options[CONF_PEOPLE] if p[CONF_ID] != msg["person_id"]]
-    _save(hass, history, **{CONF_PEOPLE: people})
+    hass.data[DOMAIN].async_remove_person(msg["person_id"], msg["delete_weighings"])
     connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/save_settings",
-        vol.Required("entry_id"): str,
         vol.Required(CONF_TOLERANCE): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=50)),
         vol.Required(CONF_SHOW_PERSON_WEIGHT): bool,
     }
@@ -189,7 +166,5 @@ def ws_remove_person(
 def ws_save_settings(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    if (history := _history(hass, connection, msg)) is None:
-        return
-    _save(hass, history, **{key: msg[key] for key in (CONF_TOLERANCE, CONF_SHOW_PERSON_WEIGHT)})
+    hass.data[DOMAIN].async_save_settings(msg[CONF_TOLERANCE], msg[CONF_SHOW_PERSON_WEIGHT])
     connection.send_result(msg["id"])

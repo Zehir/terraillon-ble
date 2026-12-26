@@ -24,12 +24,11 @@ TIMESTAMP_OFFSET = 1262304000
 
 EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
 SIGNAL_MEASUREMENT = f"{DOMAIN}_measurement_{{}}"
-SIGNAL_HISTORY = f"{DOMAIN}_history_{{}}"
-SIGNAL_ANY_HISTORY = f"{DOMAIN}_history"
+SIGNAL_HISTORY = f"{DOMAIN}_history"
 
 PANEL_PATH = "terraillon-ble"
 
-# Options
+# People and settings
 CONF_PEOPLE = "people"
 CONF_APPROXIMATE_WEIGHT = "approximate_weight"
 CONF_TOLERANCE = "tolerance"
