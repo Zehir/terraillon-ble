@@ -29,7 +29,7 @@
         "name": "Poids {person}"
       },
       "unassigned": {
-        "name": "Pesées à attribuer"
+        "name": "À attribuer"
       }
     },
     "select": {

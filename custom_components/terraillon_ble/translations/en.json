@@ -29,7 +29,7 @@
         "name": "Weight {person}"
       },
       "unassigned": {
-        "name": "Weighings to assign"
+        "name": "To assign"
       }
     },
     "select": {

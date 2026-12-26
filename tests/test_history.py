@@ -385,3 +385,31 @@ async def test_statistics_follow_the_name(hass):
     assert await stats(hass, "a1") == [61]
     (statistic,) = await async_list_statistic_ids(hass, {f"{DOMAIN}:weight_a1"})
     assert statistic["name"] == "Alicia (Terraillon BLE)"
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        (
+            "en",
+            {
+                "sensor.weighings_weight_alice",
+                "sensor.weighings_to_assign",
+                "select.weighings_last_weighing_by",
+            },
+        ),
+        (
+            "fr",
+            {
+                "sensor.pesees_poids_alice",
+                "sensor.pesees_a_attribuer",
+                "select.pesees_derniere_pesee_de",
+            },
+        ),
+    ],
+)
+async def test_entity_ids(hass, language, expected):
+    hass.config.language = language
+    entry = await setup(hass, [ALICE])
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert {e.entity_id for e in entities if ADDRESS not in e.unique_id} == expected

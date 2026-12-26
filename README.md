@@ -95,7 +95,7 @@ Once there is at least one person, a **Weighings** device appears with:
 | Entity | Description |
 |---|---|
 | `sensor.weighings_weight_<person>` | Latest weight of this person (kg) |
-| `sensor.weighings_weighings_to_assign` | Number of weighings assigned to nobody |
+| `sensor.weighings_to_assign` | Number of weighings assigned to nobody |
 | `select.weighings_last_weighing_by` | Who the latest weighing belongs to: pick someone to assign or correct it from a dashboard |
 
 (Entity IDs follow the language of Home Assistant.)
