@@ -116,6 +116,14 @@ class WeighingHistory:
         wanted = name.strip().casefold()
         return next((pid for pid, n in self.people.items() if n.casefold() == wanted), None)
 
+    def name_error(self, name: str, own_id: str | None = None) -> str | None:
+        """Why this name can't be used: a key of the options' errors."""
+        if not name:
+            return "name_required"
+        if self.person_id(name) not in (None, own_id):
+            return "name_exists"
+        return None
+
     def _reference(self, person: dict[str, Any], when: datetime) -> float | None:
         """Weight to expect: the person's weighing closest in time, else the one entered."""
         own = [w for w in self.weighings if w.person_id == person[CONF_ID]]

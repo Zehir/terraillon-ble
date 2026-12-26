@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `get_weighings`, `assign_weighing` and `delete_weighing` actions, or, for the
   latest one, with a select entity.
 - Page linked from the device, and dashboard card, to assign, correct and delete
-  weighings with their weight and time in view.
+  weighings with their weight and time in view. The page also has the settings.
 - Weight sensor and long-term statistic for each person, and a sensor counting
   the weighings to assign.
 - `weighing_id` and `person` in the `terraillon_ble_measurement` event.

@@ -82,7 +82,7 @@ person: Alice
 
 ## People
 
-One history per person, kept by the integration. Open **Settings → Devices & services → Terraillon BLE → Configure** to:
+One history per person, kept by the integration. On the [page of the scale](#page-and-card), or under **Settings → Devices & services → Terraillon BLE → Configure**, you can:
 
 - **Add, edit or remove a person.** An approximate weight helps to recognize them until their first weighing.
 - **Assign or delete weighings.** Pick one or more weighings, then who they belong to, or delete them.
@@ -102,17 +102,18 @@ Once there is at least one person, the scale also gets:
 
 ### Page and card
 
-The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, and the history below lets you change who a weighing belongs to or delete it.
+The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, and the history below lets you change who a weighing belongs to or delete it. Administrators also get the settings there: people, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, in its visual editor.
 
 The same content is available as a dashboard card, **Terraillon BLE** in the card picker, with nothing else to install:
 
 ```yaml
 type: custom:terraillon-ble-card
 title: Weighings        # optional
+show_person_weight: false   # optional, hide the weight under each name when assigning
 entry_id: 01ABC...      # optional, to show a single scale
 ```
 
-The page and the card are not limited to administrators: every user of Home Assistant can see, assign and delete weighings there.
+The page and the card are not limited to administrators: every user of Home Assistant can see, assign and delete weighings there. Only administrators can change the settings.
 
 ### Graphs
 

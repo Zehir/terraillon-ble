@@ -242,7 +242,7 @@ async def test_card_data(hass, hass_ws_client):
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     assert (await client.receive_json())["success"]
     (scale,) = (await client.receive_json())["event"]["scales"]
-    assert scale["people"] == [ALICE]
+    assert scale["people"] == [{**ALICE, "weighings": 1}]
     assert [(w["weight"], w["person_id"]) for w in scale["weighings"]] == [(70, None), (60, "a1")]
 
     history.async_assign([history.latest.id], "a1")
@@ -265,3 +265,53 @@ async def test_page(hass, hass_client):
     response = await client.get(panel.config["_panel_custom"]["module_url"])
     assert response.status == 200
     assert "terraillon-ble-panel" in await response.text()
+
+
+async def test_settings_from_the_page(hass, hass_ws_client):
+    entry = await setup(hass, [])
+    history = weigh(entry, 60)
+    client = await hass_ws_client(hass)
+
+    async def call(command, **data):
+        await client.send_json_auto_id(
+            {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data}
+        )
+        answer = await client.receive_json()
+        await hass.async_block_till_done()
+        return "ok" if answer["success"] else answer["error"]["code"]
+
+    assert await call("save_person", name=" Alice ", approximate_weight=60) == "ok"
+    pid = history.person_id("Alice")
+    assert entity(hass, "sensor", f"person_{pid}_weight") is not None
+    assert await call("save_person", name="ALICE") == "name_exists"
+    assert await call("save_person", name=" ") == "name_required"
+    assert await call("save_person", name="Bob", approximate_weight=0) == "invalid_format"
+    assert await call("save_person", name="Bob", person_id="nope") == "not_found"
+
+    assert await call("save_person", name="Alicia", person_id=pid, approximate_weight=None) == "ok"
+    assert entry.options["people"] == [{"id": pid, "name": "Alicia"}]
+    assert await call("save_settings", tolerance=1.5, show_person_weight=False) == "ok"
+    assert entry.options["tolerance"] == 1.5
+    assert entry.options["show_person_weight"] is False
+    assert history.people == {pid: "Alicia"}
+    assert await call("save_settings", tolerance=0, show_person_weight=True) == "invalid_format"
+
+    history.async_assign([history.latest.id], pid)
+    assert await call("remove_person", person_id=pid, delete_weighings=True) == "ok"
+    assert history.people == {}
+    assert history.weighings == []
+
+
+async def test_settings_are_for_administrators(hass, hass_ws_client, hass_read_only_access_token):
+    entry = await setup(hass)
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    for command, data in (
+        ("save_person", {"name": "Carol"}),
+        ("remove_person", {"person_id": "a1", "delete_weighings": True}),
+        ("save_settings", {"tolerance": 1, "show_person_weight": False}),
+    ):
+        await client.send_json_auto_id(
+            {"type": f"{DOMAIN}/{command}", "entry_id": entry.entry_id, **data}
+        )
+        assert (await client.receive_json())["error"]["code"] == "unauthorized"
+    assert len(entry.options["people"]) == 2

@@ -118,11 +118,8 @@ class TerraillonOptionsFlow(OptionsFlow):
         )
 
     def _check_name(self, name: str, own_id: str | None = None) -> dict[str, str]:
-        if not name:
-            return {CONF_NAME: "name_required"}
-        if self._history.person_id(name) not in (None, own_id):
-            return {CONF_NAME: "name_exists"}
-        return {}
+        error = self._history.name_error(name, own_id)
+        return {CONF_NAME: error} if error else {}
 
     async def async_step_add_person(
         self, user_input: dict[str, Any] | None = None

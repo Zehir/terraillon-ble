@@ -33,4 +33,5 @@ PANEL_PATH = "terraillon-ble"
 CONF_PEOPLE = "people"
 CONF_APPROXIMATE_WEIGHT = "approximate_weight"
 CONF_TOLERANCE = "tolerance"
+CONF_SHOW_PERSON_WEIGHT = "show_person_weight"
 DEFAULT_TOLERANCE = 3.0  # kg

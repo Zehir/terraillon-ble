@@ -12,7 +12,31 @@ const TEXTS = {
     more: "Show more",
     empty: "No weighing yet: step on the scale.",
     noPeople: "Add people to assign the weighings.",
-    managePeople: "Manage people",
+    settings: "Settings",
+    people: "People",
+    add: "Add a person",
+    edit: "Edit",
+    name: "Name",
+    approximate: "Approximate weight (kg)",
+    approximateHelp: "Used to recognize this person until their first weighing.",
+    save: "Save",
+    cancel: "Cancel",
+    removePerson: "Remove this person",
+    keepWeighings: "Remove, keep the weighings to assign",
+    dropWeighings: "Remove with the weighings",
+    removeQuestion: "What about their weighings?",
+    weighing: "weighing",
+    weighings: "weighings",
+    showWeight: "Show each person's weight on the buttons to assign",
+    cardTitle: "Title",
+    cardScale: "Scale (all by default)",
+    tolerance: "Tolerance (kg)",
+    toleranceHelp:
+      "A weighing is assigned on its own when a single person's weight is within this distance.",
+    name_required: "Enter a name.",
+    name_exists: "This name is already used.",
+    badWeight: "Enter a weight between 1 and 300 kg, or nothing.",
+    badTolerance: "Enter a value between 0.1 and 50 kg.",
     back: "Back",
     failed: "Failed: ",
   },
@@ -27,7 +51,31 @@ const TEXTS = {
     more: "Voir plus",
     empty: "Aucune pesée pour l'instant : montez sur la balance.",
     noPeople: "Ajoutez des personnes pour attribuer les pesées.",
-    managePeople: "Gérer les personnes",
+    settings: "Réglages",
+    people: "Personnes",
+    add: "Ajouter une personne",
+    edit: "Modifier",
+    name: "Nom",
+    approximate: "Poids approximatif (kg)",
+    approximateHelp: "Sert à reconnaître cette personne jusqu'à sa première pesée.",
+    save: "Enregistrer",
+    cancel: "Annuler",
+    removePerson: "Supprimer cette personne",
+    keepWeighings: "Supprimer, garder les pesées à attribuer",
+    dropWeighings: "Supprimer avec les pesées",
+    removeQuestion: "Que faire de ses pesées ?",
+    weighing: "pesée",
+    weighings: "pesées",
+    showWeight: "Afficher le poids de chaque personne sur les boutons d'attribution",
+    cardTitle: "Titre",
+    cardScale: "Balance (toutes par défaut)",
+    tolerance: "Tolérance (kg)",
+    toleranceHelp:
+      "Une pesée est attribuée automatiquement quand le poids d'une seule personne est à moins de cet écart.",
+    name_required: "Saisissez un nom.",
+    name_exists: "Ce nom est déjà utilisé.",
+    badWeight: "Saisissez un poids entre 1 et 300 kg, ou rien.",
+    badTolerance: "Saisissez une valeur entre 0,1 et 50 kg.",
     back: "Retour",
     failed: "Échec : ",
   },
@@ -35,7 +83,7 @@ const TEXTS = {
 
 const PAGE_SIZE = 10;
 const CONFIRM_DELAY = 4000; // ms
-const OPTIONS_PAGE = "/config/integrations/integration/terraillon_ble";
+const PAGE = "/terraillon-ble";
 const TRASH =
   "M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z";
 const ARROW = "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z";
@@ -91,7 +139,27 @@ const STYLE = `
   .delete { border-color: transparent; padding: 4px 9px; color: var(--secondary-text-color); }
   .delete.sure { color: var(--error-color, #db4437); border-color: currentColor; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .error { color: var(--error-color, #db4437); }
+  form { border: 1px solid var(--divider-color, #ccc); border-radius: 12px; padding: 12px; margin: 8px 0; }
+  label { display: block; margin-bottom: 10px; }
+  label small { display: block; color: var(--secondary-text-color); margin-top: 4px; }
+  input {
+    font: inherit; color: inherit; background: transparent; display: block; width: 100%;
+    box-sizing: border-box; min-height: 40px; padding: 4px 12px; margin-top: 4px;
+    border: 1px solid var(--divider-color, #ccc); border-radius: 10px;
+  }
+  input:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  label.check { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--primary-color); }
+  .name { font-weight: 500; overflow-wrap: anywhere; }
+  .main {
+    background: var(--primary-color); border-color: var(--primary-color);
+    color: var(--text-primary-color, #fff);
+  }
+  .danger { color: var(--error-color, #db4437); border-color: currentColor; }
+  .error {
+    color: var(--error-color, #db4437); position: sticky; top: 64px; z-index: 1;
+    background: var(--card-background-color, #fff); padding: 8px 0; margin: 0;
+  }
 `;
 
 /** Text always goes through textContent: names come from the user. */
@@ -132,10 +200,30 @@ class TerraillonBleCard extends HTMLElement {
     this._confirming = null;
     this._busy = false;
     this._error = null;
+    this._form = null; // person being added or edited, with what was typed
+    this._settingsDraft = {}; // scale -> settings being changed
   }
 
   static getStubConfig() {
-    return {};
+    return { show_person_weight: true };
+  }
+
+  /** Visual editor of the card. */
+  static getConfigForm() {
+    const texts = TEXTS[(document.documentElement.lang || "en").split("-")[0]] || TEXTS.en;
+    const labels = {
+      title: texts.cardTitle,
+      entry_id: texts.cardScale,
+      show_person_weight: texts.showWeight,
+    };
+    return {
+      schema: [
+        { name: "title", selector: { text: {} } },
+        { name: "entry_id", selector: { config_entry: { integration: "terraillon_ble" } } },
+        { name: "show_person_weight", selector: { boolean: {} } },
+      ],
+      computeLabel: (schema) => labels[schema.name],
+    };
   }
 
   setConfig(config) {
@@ -189,17 +277,32 @@ class TerraillonBleCard extends HTMLElement {
   }
 
   _fail(err) {
-    this._error = this._text("failed") + (err && err.message ? err.message : String(err));
+    const known = err && ["name_required", "name_exists", "badWeight", "badTolerance"].includes(err.code);
+    this._error = known
+      ? this._text(err.code)
+      : this._text("failed") + (err && err.message ? err.message : String(err));
     this._render();
   }
 
-  async _call(service, data) {
+  _call(service, data) {
+    return this._run(() => this._hass.callService("terraillon_ble", service, data));
+  }
+
+  /** Change a setting; `done` clears what was typed. */
+  _set(command, data, done) {
+    return this._run(async () => {
+      await this._hass.callWS({ type: `terraillon_ble/${command}`, ...data });
+      done();
+    });
+  }
+
+  async _run(action) {
     if (this._busy) return;
     this._busy = true;
     this._error = null;
     this._render();
     try {
-      await this._hass.callService("terraillon_ble", service, data);
+      await action();
       this._busy = false;
       this._render();
     } catch (err) {
@@ -285,7 +388,13 @@ class TerraillonBleCard extends HTMLElement {
     const scales = (this._scales || []).filter(
       (scale) => !this._config.entry_id || scale.entry_id === this._config.entry_id
     );
-    const cards = scales.map((scale) => this._scale(scale, scales.length > 1));
+    const cards = scales.flatMap((scale) => {
+      const several = scales.length > 1;
+      const weighings = this._scale(scale, several);
+      if (!this._config.page || !this._hass.user?.is_admin) return [weighings];
+      const settings = this._settings(scale, several);
+      return scale.people.length ? [weighings, settings] : [settings, weighings];
+    });
     if (!cards.length) {
       cards.push(el("ha-card", {}, this._scales ? el("p", { textContent: this._text("empty") }) : null));
     }
@@ -331,12 +440,12 @@ class TerraillonBleCard extends HTMLElement {
       this._history(card, scale);
     }
 
-    if (this._hass.user?.is_admin) {
+    if (this._hass.user?.is_admin && !this._config.page) {
       card.append(
         el("div", { className: "actions" },
-          this._control("button", `people-${scale.entry_id}`, {
-            textContent: this._text("managePeople"),
-            onclick: () => navigate(OPTIONS_PAGE),
+          this._control("button", `settings-${scale.entry_id}`, {
+            textContent: this._text("settings"),
+            onclick: () => navigate(PAGE),
           })
         )
       );
@@ -344,9 +453,224 @@ class TerraillonBleCard extends HTMLElement {
     return card;
   }
 
+  // Settings, on the page only
+
+  /** Number typed with a dot or a comma: null when empty, NaN when invalid. */
+  _number(text, min, max) {
+    const clean = String(text).trim().replace(",", ".");
+    if (!clean) return null;
+    const value = Number(clean);
+    return value >= min && value <= max ? value : NaN;
+  }
+
+  _typed(number) {
+    return number == null
+      ? ""
+      : new Intl.NumberFormat(this._language, { useGrouping: false }).format(number);
+  }
+
+  _settings(scale, several) {
+    const card = el("ha-card");
+    if (several) card.append(el("h2", { textContent: scale.title }));
+    card.append(el("h3", { textContent: this._text("people") }));
+    const form = this._form?.entry_id === scale.entry_id ? this._form : null;
+    for (const person of scale.people) {
+      card.append(
+        form?.person_id === person.id ? this._personForm(form, person) : this._person(scale, person)
+      );
+    }
+    if (form && !form.person_id) {
+      card.append(this._personForm(form, null));
+    } else {
+      card.append(
+        el("div", { className: "actions" },
+          this._control("button", `add-${scale.entry_id}`, {
+            textContent: this._text("add"),
+            onclick: () => this._open({ entry_id: scale.entry_id, name: "", weight: "" }),
+          })
+        )
+      );
+    }
+    card.append(el("h3", { textContent: this._text("settings") }), this._settingsForm(scale));
+    return card;
+  }
+
+  _open(form) {
+    this._form = form;
+    this._error = null;
+    this._render();
+    const key = form && `name-${form.person_id}`;
+    [...this.shadowRoot.querySelectorAll("input")].find((i) => i.dataset.key === key)?.focus();
+  }
+
+  _person(scale, person) {
+    const details = [`${person.weighings} ${this._text(person.weighings < 2 ? "weighing" : "weighings")}`];
+    const usual = this._usual(scale, person, { timestamp: new Date().toISOString() });
+    if (usual != null) details.unshift(`~ ${this._weight(usual)}`);
+    return el("div", { className: "row line" },
+      el("div", { className: "grow" },
+        el("div", { className: "name", textContent: person.name }),
+        el("div", { className: "date", textContent: details.join(" · ") })
+      ),
+      this._control("button", `edit-${person.id}`, {
+        textContent: this._text("edit"),
+        "aria-label": `${this._text("edit")} ${person.name}`,
+        onclick: () =>
+          this._open({
+            entry_id: scale.entry_id,
+            person_id: person.id,
+            name: person.name,
+            weight: this._typed(person.approximate_weight),
+          }),
+      })
+    );
+  }
+
+  _field(key, label, help, value, oninput, props = {}) {
+    return el("label", {},
+      this._text(label),
+      this._control("input", key, {
+        value,
+        autocomplete: "off",
+        oninput: (event) => oninput(event.target.value),
+        ...props,
+      }),
+      help ? el("small", { textContent: this._text(help) }) : null
+    );
+  }
+
+  _personForm(form, person) {
+    const close = () => {
+      this._form = null;
+    };
+    const target = { entry_id: form.entry_id };
+    if (person) target.person_id = person.id;
+    const node = el("form", {
+      onsubmit: (event) => {
+        event.preventDefault();
+        const weight = this._number(form.weight, 1, 300);
+        if (Number.isNaN(weight)) this._fail({ code: "badWeight" });
+        else {
+          this._set(
+            "save_person",
+            { ...target, name: form.name, approximate_weight: weight },
+            close
+          );
+        }
+      },
+    });
+    if (form.removing) {
+      const remove = (key, delete_weighings) =>
+        this._control("button", `${key}-${person.id}`, {
+          type: "button",
+          className: "danger",
+          textContent: this._text(key),
+          onclick: () => this._set("remove_person", { ...target, delete_weighings }, close),
+        });
+      node.append(
+        el("div", { className: "name", textContent: person.name }),
+        person.weighings ? el("p", { textContent: this._text("removeQuestion") }) : "",
+        el("div", { className: "actions" },
+          ...(person.weighings
+            ? [remove("keepWeighings", false), remove("dropWeighings", true)]
+            : [remove("removePerson", false)]),
+          this._cancel(person.id)
+        )
+      );
+      return node;
+    }
+    node.append(
+      this._field(`name-${form.person_id}`, "name", null, form.name, (value) => {
+        form.name = value;
+      }),
+      this._field(
+        `weight-${form.person_id}`, "approximate", "approximateHelp", form.weight,
+        (value) => {
+          form.weight = value;
+        },
+        { inputMode: "decimal" }
+      ),
+      el("div", { className: "actions" },
+        this._control("button", `save-${form.person_id}`, {
+          className: "main",
+          type: "submit",
+          textContent: this._text("save"),
+        }),
+        this._cancel(form.person_id),
+        person &&
+          this._control("button", `remove-${person.id}`, {
+            type: "button",
+            className: "danger",
+            textContent: this._text("removePerson"),
+            onclick: () => {
+              form.removing = true;
+              this._render();
+            },
+          })
+      )
+    );
+    return node;
+  }
+
+  _cancel(id) {
+    return this._control("button", `cancel-${id}`, {
+      type: "button",
+      textContent: this._text("cancel"),
+      onclick: () => this._open(null),
+    });
+  }
+
+  _settingsForm(scale) {
+    const id = scale.entry_id;
+    const draft = this._settingsDraft[id] || {
+      tolerance: this._typed(scale.tolerance),
+      show: scale.show_person_weight,
+    };
+    const change = (changes) => {
+      this._settingsDraft[id] = Object.assign(draft, changes);
+    };
+    const submit = (event) => {
+      event.preventDefault();
+      const tolerance = this._number(draft.tolerance, 0.1, 50);
+      if (!tolerance) {
+        this._fail({ code: "badTolerance" });
+        return;
+      }
+      this._set(
+        "save_settings",
+        { entry_id: id, tolerance, show_person_weight: draft.show },
+        () => delete this._settingsDraft[id]
+      );
+    };
+    return el("form", { onsubmit: submit },
+      this._field(
+        `tolerance-${id}`, "tolerance", "toleranceHelp", draft.tolerance,
+        (tolerance) => change({ tolerance }),
+        { inputMode: "decimal" }
+      ),
+      el("label", { className: "check" },
+        this._control("input", `show-${id}`, {
+          type: "checkbox",
+          checked: draft.show,
+          onchange: (event) => change({ show: event.target.checked }),
+        }),
+        this._text("showWeight")
+      ),
+      el("div", { className: "actions" },
+        this._control("button", `save-settings-${id}`, {
+          className: "main",
+          type: "submit",
+          textContent: this._text("save"),
+        })
+      )
+    );
+  }
+
   _pending(scale, weighing) {
+    // The card has its own choice, the page's one applies otherwise.
+    const showWeight = this._config.show_person_weight ?? scale.show_person_weight;
     const buttons = scale.people.map((person) => {
-      const usual = this._usual(scale, person, weighing);
+      const usual = showWeight ? this._usual(scale, person, weighing) : null;
       return this._control(
         "button",
         `assign-${weighing.id}-${person.id}`,
