@@ -26,7 +26,7 @@ from .const import (
 from .history import WeighingHistory
 
 SCRIPT = Path(__file__).parent / "www" / "terraillon-ble.js"
-MAX_ASSIGNED = 500  # assigned weighings sent to the card
+MAX_ASSIGNED = 500  # assigned weighings sent in full to the card, for its list
 
 
 async def async_setup_frontend(hass: HomeAssistant) -> None:
@@ -50,6 +50,11 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
 def _state(history: WeighingHistory) -> dict[str, Any]:
     weighings = []
     assigned = 0
+    # All the weighings of each person, in short: time and weight, oldest first.
+    points: dict[str, list[tuple[int, float]]] = {p[CONF_ID]: [] for p in history.persons}
+    for w in history.weighings:
+        if w.person_id in points:
+            points[w.person_id].append((int(w.timestamp.timestamp()), w.weight))
     for w in reversed(history.weighings):
         if w.person_id is not None:
             assigned += 1
@@ -72,7 +77,7 @@ def _state(history: WeighingHistory) -> dict[str, Any]:
                 "id": p[CONF_ID],
                 "name": p[CONF_NAME],
                 "approximate_weight": p.get(CONF_APPROXIMATE_WEIGHT),
-                "weighings": sum(w.person_id == p[CONF_ID] for w in history.weighings),
+                "points": points[p[CONF_ID]],
             }
             for p in history.persons
         ],

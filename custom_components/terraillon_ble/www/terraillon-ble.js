@@ -6,7 +6,15 @@ const TEXTS = {
     toAssign: "To assign",
     whose: "Who is it?",
     history: "History",
+    chart: "Weight over time",
+    showChart: "Show the graph",
+    period: "Period",
+    days30: "30 days",
+    days90: "90 days",
+    year: "1 year",
+    noPoints: "No weighing over this period.",
     all: "All",
+    ever: "All",
     remove: "Delete",
     confirm: "Delete?",
     more: "Show more",
@@ -44,7 +52,15 @@ const TEXTS = {
     toAssign: "À attribuer",
     whose: "C'est qui ?",
     history: "Historique",
+    chart: "Évolution du poids",
+    showChart: "Afficher le graphique",
+    period: "Période",
+    days30: "30 jours",
+    days90: "90 jours",
+    year: "1 an",
+    noPoints: "Aucune pesée sur cette période.",
     all: "Toutes",
+    ever: "Tout",
     remove: "Supprimer",
     confirm: "Supprimer ?",
     more: "Voir plus",
@@ -80,6 +96,8 @@ const TEXTS = {
 };
 
 const PAGE_SIZE = 10;
+const DAY = 86400; // s
+const PERIODS = { days30: 30 * DAY, days90: 90 * DAY, year: 365 * DAY, ever: Infinity };
 const CONFIRM_DELAY = 4000; // ms
 const PAGE = "/terraillon-ble";
 const TRASH =
@@ -136,6 +154,27 @@ const STYLE = `
   .row select { width: 38%; max-width: 180px; text-overflow: ellipsis; }
   .delete { border-color: transparent; padding: 4px 9px; color: var(--secondary-text-color); }
   .delete.sure { color: var(--error-color, #db4437); border-color: currentColor; }
+  .chart { position: relative; margin-bottom: 12px; }
+  .chart .line { justify-content: space-between; margin-top: 8px; }
+  .chart svg {
+    width: 100%; height: auto; fill: none; touch-action: pan-y; border-radius: 8px;
+    font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  .chart svg:focus-visible { outline: 2px solid var(--primary-color); }
+  .chart text { fill: var(--secondary-text-color); }
+  .grid { stroke: var(--divider-color, #e0e0e0); }
+  .curve, .dots, .ring { stroke: var(--primary-color); stroke-linecap: round; stroke-linejoin: round; }
+  .curve { stroke-width: 2; }
+  .ring { stroke: var(--ha-card-background, var(--card-background-color, #fff)); }
+  .cross { stroke: var(--secondary-text-color); }
+  .tip {
+    position: absolute; top: 0; pointer-events: none; white-space: nowrap; padding: 6px 10px;
+    border-radius: 8px; border: 1px solid var(--divider-color, #ccc); font-size: .9em;
+    background: var(--card-background-color, #fff); box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+  }
+  .tip strong { display: block; font-weight: 500; font-size: 1.1em; }
+  .heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+  .heading h3 { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   form { border: 1px solid var(--divider-color, #ccc); border-radius: 12px; padding: 12px; margin: 8px 0; }
   label { display: block; margin-bottom: 10px; }
@@ -171,15 +210,15 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+function shape(tag, attributes = {}, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  node.append(...children);
+  return node;
+}
+
 function icon(path) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const shape = document.createElementNS(ns, "path");
-  shape.setAttribute("d", path);
-  svg.append(shape);
-  return svg;
+  return shape("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, shape("path", { d: path }));
 }
 
 function navigate(path) {
@@ -195,6 +234,8 @@ class TerraillonBleCard extends HTMLElement {
     this._data = null;
     this._filter = null; // person id, or null for everyone
     this._shown = {}; // list -> number of rows
+    this._period = "days90";
+    this._width = 0; // of the card, the graphs are drawn to fit
     this._confirming = null;
     this._busy = false;
     this._error = null;
@@ -203,7 +244,7 @@ class TerraillonBleCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return { show_person_weight: true };
+    return { show_chart: true, show_person_weight: true };
   }
 
   /** Visual editor of the card. */
@@ -211,11 +252,13 @@ class TerraillonBleCard extends HTMLElement {
     const texts = TEXTS[(document.documentElement.lang || "en").split("-")[0]] || TEXTS.en;
     const labels = {
       title: texts.cardTitle,
+      show_chart: texts.showChart,
       show_person_weight: texts.showWeight,
     };
     return {
       schema: [
         { name: "title", selector: { text: {} } },
+        { name: "show_chart", selector: { boolean: {} } },
         { name: "show_person_weight", selector: { boolean: {} } },
       ],
       computeLabel: (schema) => labels[schema.name],
@@ -240,9 +283,18 @@ class TerraillonBleCard extends HTMLElement {
 
   connectedCallback() {
     this._subscribe();
+    this._resize = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (!width || width === this._width) return;
+      this._width = width;
+      // Outside of the callback: drawing changes the height being observed.
+      requestAnimationFrame(() => this._render());
+    });
+    this._resize.observe(this);
   }
 
   disconnectedCallback() {
+    this._resize.disconnect();
     this._unsubscribe();
     clearTimeout(this._timer);
     this._confirming = null;
@@ -347,7 +399,6 @@ class TerraillonBleCard extends HTMLElement {
   }
 
   _date(timestamp) {
-    const locale = this._hass?.locale || {};
     const options = {
       weekday: "short",
       day: "numeric",
@@ -355,12 +406,18 @@ class TerraillonBleCard extends HTMLElement {
       hour: "2-digit",
       minute: "2-digit",
     };
-    if (locale.time_zone === "server") options.timeZone = this._hass.config.time_zone;
-    if (locale.time_format === "12") options.hour12 = true;
-    if (locale.time_format === "24") options.hourCycle = "h23";
-    const date = new Date(timestamp);
-    if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
-    return new Intl.DateTimeFormat(this._language, options).format(date);
+    if (new Date(timestamp).getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    return this._format(timestamp, options);
+  }
+
+  /** With the time zone and clock chosen by the user. */
+  _format(timestamp, options) {
+    const locale = this._hass?.locale || {};
+    const choices = { ...options };
+    if (locale.time_zone === "server") choices.timeZone = this._hass.config.time_zone;
+    if (options.hour && locale.time_format === "12") choices.hour12 = true;
+    if (options.hour && locale.time_format === "24") choices.hourCycle = "h23";
+    return new Intl.DateTimeFormat(this._language, choices).format(new Date(timestamp));
   }
 
   /** When, and on which scale if there are several. */
@@ -370,13 +427,12 @@ class TerraillonBleCard extends HTMLElement {
   }
 
   /** Weight of this person around that time, to help recognize them. */
-  _usual(data, person, weighing) {
-    const when = Date.parse(weighing.timestamp);
+  _usual(person, weighing) {
+    const when = Date.parse(weighing.timestamp) / 1000;
     let best = null;
-    for (const other of data.weighings) {
-      if (other.person_id !== person.id) continue;
-      const gap = Math.abs(Date.parse(other.timestamp) - when);
-      if (!best || gap < best.gap) best = { gap, weight: other.weight };
+    for (const [time, weight] of person.points) {
+      const gap = Math.abs(time - when);
+      if (!best || gap < best.gap) best = { gap, weight };
     }
     return best ? best.weight : person.approximate_weight;
   }
@@ -429,8 +485,11 @@ class TerraillonBleCard extends HTMLElement {
     if (!data.weighings.length) {
       card.append(el("p", { textContent: this._text("empty") }));
     } else {
+      const filter = data.people.some((p) => p.id === this._filter) ? this._filter : null;
+      if (data.people.length > 1) card.append(this._chips(data, filter));
+      if (this._config.show_chart !== false) this._charts(card, data, filter);
       card.append(el("h3", { textContent: this._text("history") }));
-      this._history(card, data);
+      this._history(card, data, filter);
     }
 
     if (this._hass.user?.is_admin && !this._config.page) {
@@ -496,8 +555,8 @@ class TerraillonBleCard extends HTMLElement {
   }
 
   _person(data, person) {
-    const details = [`${person.weighings} ${this._text(person.weighings < 2 ? "weighing" : "weighings")}`];
-    const usual = this._usual(data, person, { timestamp: new Date().toISOString() });
+    const details = [`${person.points.length} ${this._text(person.points.length < 2 ? "weighing" : "weighings")}`];
+    const usual = this._usual(person, { timestamp: new Date().toISOString() });
     if (usual != null) details.unshift(`~ ${this._weight(usual)}`);
     return el("div", { className: "row line" },
       el("div", { className: "grow" },
@@ -559,9 +618,9 @@ class TerraillonBleCard extends HTMLElement {
         });
       node.append(
         el("div", { className: "name", textContent: person.name }),
-        person.weighings ? el("p", { textContent: this._text("removeQuestion") }) : "",
+        person.points.length ? el("p", { textContent: this._text("removeQuestion") }) : "",
         el("div", { className: "actions" },
-          ...(person.weighings
+          ...(person.points.length
             ? [remove("keepWeighings", false), remove("dropWeighings", true)]
             : [remove("removePerson", false)]),
           this._cancel(person.id)
@@ -661,7 +720,7 @@ class TerraillonBleCard extends HTMLElement {
     // The card has its own choice, the page's one applies otherwise.
     const showWeight = this._config.show_person_weight ?? data.show_person_weight;
     const buttons = data.people.map((person) => {
-      const usual = showWeight ? this._usual(data, person, weighing) : null;
+      const usual = showWeight ? this._usual(person, weighing) : null;
       return this._control(
         "button",
         `assign-${weighing.id}-${person.id}`,
@@ -682,24 +741,203 @@ class TerraillonBleCard extends HTMLElement {
     );
   }
 
-  _history(card, data) {
-    let filter = this._filter;
-    if (!data.people.some((person) => person.id === filter)) filter = null;
-    if (data.people.length > 1) {
-      const chips = [{ id: null, name: this._text("all") }, ...data.people].map((person) =>
-        this._control("button", `filter-${person.id}`, {
-          textContent: person.name,
-          "aria-pressed": String(person.id === filter),
-          onclick: () => {
-            this._filter = person.id;
-            delete this._shown.history;
-            this._render();
-          },
-        })
-      );
-      card.append(el("div", { className: "chips" }, ...chips));
-    }
+  _chips(data, filter) {
+    const chips = [{ id: null, name: this._text("all") }, ...data.people].map((person) =>
+      this._control("button", `filter-${person.id}`, {
+        textContent: person.name,
+        "aria-pressed": String(person.id === filter),
+        onclick: () => {
+          this._filter = person.id;
+          delete this._shown.history;
+          this._render();
+        },
+      })
+    );
+    return el("div", { className: "chips" }, ...chips);
+  }
 
+  // Graphs: one per person, each with its own scale, over the same period
+
+  _charts(card, data, filter) {
+    const people = data.people.filter((p) => p.points.length && (!filter || p.id === filter));
+    if (!people.length) return;
+    const now = Date.now() / 1000;
+    const since = now - PERIODS[this._period];
+    const shown = people
+      .map((person) => ({ person, points: person.points.filter(([time]) => time >= since) }))
+      .filter(({ points }) => points.length);
+
+    const period = this._control("select", "period", {
+      "aria-label": this._text("period"),
+      onchange: (event) => {
+        this._period = event.target.value;
+        this._render();
+      },
+    });
+    period.append(
+      ...Object.keys(PERIODS).map((key) => el("option", { value: key, textContent: this._text(key) }))
+    );
+    period.value = this._period;
+    card.append(
+      el("div", { className: "heading" }, el("h3", { textContent: this._text("chart") }), period)
+    );
+    if (!shown.length) {
+      card.append(el("p", { textContent: this._text("noPoints") }));
+      return;
+    }
+    // Start at the first weighing rather than with an empty stretch.
+    const end = Math.max(now, ...shown.map(({ points }) => points[points.length - 1][0]));
+    const start = Math.min(end - DAY, ...shown.map(({ points }) => points[0][0]));
+    const height = shown.length > 1 ? 130 : 190;
+    for (const { person, points } of shown) {
+      card.append(this._chart(person, points, start, end, height));
+    }
+  }
+
+  _chart(person, points, start, end, height) {
+    const width = Math.max((this._width || 360) - 34, 180); // without the padding of the card
+    const area = { left: 38, right: width - 10, top: 10, bottom: height - 24 };
+
+    // Vertical scale: round steps, and at least 2 kg so that small changes stay small.
+    const weights = points.map(([, weight]) => weight);
+    let low = weights.reduce((a, b) => Math.min(a, b));
+    let high = weights.reduce((a, b) => Math.max(a, b));
+    const missing = Math.max(0, 2 - (high - low)) / 2;
+    low -= missing;
+    high += missing;
+    const step = [0.5, 1, 2, 5, 10, 20, 50].find((s) => (high - low) / s <= 3) || 100;
+    low = Math.floor(low / step) * step;
+    high = Math.ceil(high / step) * step;
+
+    const x = (time) => area.left + ((time - start) / (end - start)) * (area.right - area.left);
+    const y = (weight) =>
+      area.bottom - ((weight - low) / (high - low)) * (area.bottom - area.top);
+    const places = points.map(([time, weight]) => [x(time), y(weight)]);
+    const at = ([left, top]) => `${left.toFixed(1)} ${top.toFixed(1)}`;
+
+    const number = new Intl.NumberFormat(this._language, { maximumFractionDigits: 1 });
+    const grid = [];
+    for (let weight = low; weight <= high + step / 2; weight += step) {
+      grid.push(
+        shape("line", {
+          class: "grid", x1: area.left, x2: area.right, y1: y(weight), y2: y(weight),
+        }),
+        shape("text", { x: area.left - 6, y: y(weight) + 4, "text-anchor": "end" },
+          number.format(weight))
+      );
+    }
+    const anchors = ["start", "middle", "end"];
+    anchors.forEach((anchor, i) => {
+      const time = start + ((end - start) * i) / 2;
+      grid.push(
+        shape("text", { x: x(time), y: height - 6, "text-anchor": anchor },
+          this._tick(time, end - start))
+      );
+    });
+
+    // Every dot in a single path: zero-length strokes with round ends.
+    const dots = places.map((place) => `M${at(place)}h0`).join("");
+    const size = (area.right - area.left) / points.length < 20 ? 5 : 8;
+    const latest = points[points.length - 1];
+    const cross = shape("g", { visibility: "hidden" });
+    const svg = shape("svg", {
+        viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: "img",
+        "aria-label":
+          `${this._text("chart")}, ${person.name}: ${this._weight(latest[1])}, ` +
+          this._date(latest[0] * 1000),
+      },
+      ...grid,
+      shape("path", { class: "curve", d: `M${places.map(at).join("L")}` }),
+      shape("path", { class: "ring", d: size === 8 ? dots : "", "stroke-width": size + 4 }),
+      shape("path", { class: "dots", d: dots, "stroke-width": size }),
+      cross
+    );
+    svg.dataset.key = `chart-${person.id}`;
+    const tip = el("div", { className: "tip", hidden: true, role: "status" });
+    const plot = el("div", {}, svg, tip);
+    plot.style.position = "relative";
+
+    let current = null;
+    const show = (index) => {
+      current = index;
+      const [left, top] = places[index];
+      cross.replaceChildren(
+        shape("line", { class: "cross", x1: left, x2: left, y1: area.top, y2: area.bottom }),
+        shape("path", { class: "ring", d: `M${at(places[index])}h0`, "stroke-width": 16 }),
+        shape("path", { class: "dots", d: `M${at(places[index])}h0`, "stroke-width": 12 })
+      );
+      cross.setAttribute("visibility", "visible");
+      tip.replaceChildren(
+        el("strong", { textContent: this._weight(points[index][1]) }),
+        el("span", { textContent: this._date(points[index][0] * 1000) })
+      );
+      tip.hidden = false;
+      // Beside the point, on the side with more room, and away from it vertically.
+      const ratio = (svg.clientWidth || width) / width;
+      const before = left > width / 2;
+      tip.style.left = before ? "auto" : `${(left + 12) * ratio}px`;
+      tip.style.right = before ? `${(width - left + 12) * ratio}px` : "auto";
+      tip.style.top = `${Math.min(Math.max(top - 26, 0), height - 76) * ratio}px`;
+    };
+    const hide = () => {
+      current = null;
+      cross.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+    };
+    const point = (event) => {
+      const box = svg.getBoundingClientRect();
+      const left = ((event.clientX - box.left) * width) / box.width;
+      const top = ((event.clientY - box.top) * height) / box.height;
+      let best = 0;
+      let least = Infinity;
+      places.forEach(([px, py], index) => {
+        // The time matters most; the height tells apart weighings minutes away.
+        const distance = (px - left) ** 2 + (py - top) ** 2 / 9;
+        if (distance < least) {
+          least = distance;
+          best = index;
+        }
+      });
+      if (best !== current) show(best);
+    };
+    svg.addEventListener("pointermove", point);
+    svg.addEventListener("pointerdown", point);
+    svg.addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "mouse") hide(); // stays after a touch
+    });
+    svg.addEventListener("focus", () => {
+      if (current === null) show(points.length - 1);
+    });
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", (event) => {
+      const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (event.key === "Escape") hide();
+      if (!move) return;
+      event.preventDefault();
+      show(Math.min(Math.max((current ?? points.length) + move, 0), points.length - 1));
+    });
+
+    return el("div", { className: "chart" },
+      el("div", { className: "line" },
+        el("span", { className: "name", textContent: person.name }),
+        el("span", { className: "weight", textContent: this._weight(latest[1]) })
+      ),
+      plot
+    );
+  }
+
+  /** Label of the time axis, as precise as the period needs. */
+  _tick(time, span) {
+    const options =
+      span <= 3 * DAY
+        ? { weekday: "short", hour: "2-digit", minute: "2-digit" }
+        : span <= 300 * DAY
+          ? { day: "numeric", month: "short" }
+          : { month: "short", year: "numeric" };
+    return this._format(time * 1000, options);
+  }
+
+  _history(card, data, filter) {
     const rows = data.weighings.filter((w) => filter === null || w.person_id === filter);
     const shown = this._shown.history || PAGE_SIZE;
     for (const weighing of rows.slice(0, shown)) {

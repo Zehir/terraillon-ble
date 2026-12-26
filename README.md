@@ -104,13 +104,14 @@ People, weighings and settings are kept when you remove a scale, even the last o
 
 ### Page and card
 
-The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, and the history below lets you change who a weighing belongs to or delete it. Administrators also get the settings there: people, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, in its visual editor.
+The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, then a graph per person (30 days, 90 days, 1 year or everything), and the history lets you change who a weighing belongs to or delete it. Administrators also get the settings there: people, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, and one to hide the graphs, in its visual editor.
 
 The same content is available as a dashboard card, **Terraillon BLE** in the card picker, with nothing else to install:
 
 ```yaml
 type: custom:terraillon-ble-card
 title: Weighings        # optional
+show_chart: false       # optional, hide the graphs
 show_person_weight: false   # optional, hide the weight under each name when assigning
 ```
 
@@ -118,7 +119,36 @@ The page and the card are not limited to administrators: every user of Home Assi
 
 ### Graphs
 
-Each person has a long-term statistic, `<person> (Terraillon BLE)`, to show with a **Statistics graph** card. It uses the real time of each weighing and follows corrections: a deleted or reassigned weighing disappears from it. The state history of the sensor (History panel) can't be rewritten and keeps the wrong value until Home Assistant purges it, after 10 days by default.
+There are three places to see the weight of someone over time:
+
+| Where | Follows corrections | Time of each weighing |
+|---|---|---|
+| **Weighings page and card** | Yes | Exact |
+| **Statistics graph** card, with the statistic `<person> (Terraillon BLE)` | Yes | Rounded to the hour |
+| **Sensor history** (its details, History panel) | **No** | When Home Assistant received it |
+
+Home Assistant has no way to correct the history of a sensor: after deleting or reassigning a weighing, the sensor shows the right weight again but its history keeps the wrong value, until it is purged (after 10 days by default).
+
+If that bothers you, keep the sensors but don't record their history. In `configuration.yaml` (complete your `recorder:` section if you already have one):
+
+```yaml
+recorder:
+  exclude:
+    entity_globs:
+      - sensor.weighings_weight_*
+```
+
+Restart Home Assistant, then run this action once, under **Developer tools → Actions**, to erase what was already recorded:
+
+```yaml
+action: recorder.purge_entities
+data:
+  entity_globs:
+    - sensor.weighings_weight_*
+  keep_days: 0
+```
+
+What you lose: the graph in the details of these sensors, and these sensors in the History panel. Their current value, the statistics and the graphs of the page and card are not affected.
 
 ### Actions
 
