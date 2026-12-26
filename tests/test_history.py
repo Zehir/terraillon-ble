@@ -2,7 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
-from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.components.recorder.statistics import (
+    async_list_statistic_ids,
+    statistics_during_period,
+)
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -367,3 +370,11 @@ async def test_common_entities_move_to_another_scale(hass, how):
         await hass.async_block_till_done()
         assert er.async_get(hass).async_get(before).config_entry_id == second.entry_id
         assert hass.states.get(before).state == "61"
+
+
+async def test_statistics_follow_the_name(hass):
+    history = weigh(await setup(hass), 61)
+    history.async_save_person("a1", "Alicia", None)
+    assert await stats(hass, "a1") == [61]
+    (statistic,) = await async_list_statistic_ids(hass, {f"{DOMAIN}:weight_a1"})
+    assert statistic["name"] == "Alicia (Terraillon BLE)"
