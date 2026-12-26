@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Entity IDs are in English whatever the language of Home Assistant. Existing
+  entities keep theirs.
 - The minimum version is now Home Assistant 2025.10. Detecting that the scale is
   awake already needed it: 2025.1 was announced by mistake.
 

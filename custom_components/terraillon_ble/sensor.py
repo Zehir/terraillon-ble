@@ -20,7 +20,7 @@ from homeassistant.helpers.device_registry import (
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from . import TerraillonConfigEntry
 from .const import DOMAIN, PANEL_PATH, SIGNAL_HISTORY, SIGNAL_MEASUREMENT
@@ -74,6 +74,8 @@ class _Base(RestoreSensor):
         self._address = address
         self._attr_translation_key = self._key
         self._attr_unique_id = f"{address}_{self._key}"
+        # Entity IDs are in English whatever the language, here and below.
+        self.entity_id = f"sensor.{slugify(entry.title)}_{self._key}"
         self._attr_device_info = device_info(entry)
 
     async def async_added_to_hass(self) -> None:
@@ -142,6 +144,10 @@ class UnassignedSensor(_HistorySensor):
     _attr_translation_key = "unassigned"
     _attr_unique_id = "unassigned"
 
+    def __init__(self, history: WeighingHistory) -> None:
+        super().__init__(history)
+        self.entity_id = "sensor.weighings_to_assign"
+
     @property
     def native_value(self) -> int:
         return len(self._history.unassigned)
@@ -160,6 +166,7 @@ class PersonWeightSensor(_HistorySensor):
         self._person_id = person_id
         self._attr_unique_id = f"person_{person_id}_weight"
         self._attr_translation_placeholders = {"person": name}
+        self.entity_id = f"sensor.weighings_weight_{slugify(name)}"
 
     @property
     def native_value(self) -> float | None:

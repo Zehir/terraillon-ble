@@ -98,7 +98,7 @@ Once there is at least one person, a **Weighings** device appears with:
 | `sensor.weighings_to_assign` | Number of weighings assigned to nobody |
 | `select.weighings_last_weighing_by` | Who the latest weighing belongs to: pick someone to assign or correct it from a dashboard |
 
-(Entity IDs follow the language of Home Assistant.)
+(Entity IDs are in English whatever the language of Home Assistant.)
 
 People, weighings and settings are kept when you remove a scale, even the last one: they come back when you add a scale again. To erase them, remove the people along with their weighings, and delete the weighings to assign, before removing the scale.
 

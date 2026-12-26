@@ -387,29 +387,18 @@ async def test_statistics_follow_the_name(hass):
     assert statistic["name"] == "Alicia (Terraillon BLE)"
 
 
-@pytest.mark.parametrize(
-    ("language", "expected"),
-    [
-        (
-            "en",
-            {
-                "sensor.weighings_weight_alice",
-                "sensor.weighings_to_assign",
-                "select.weighings_last_weighing_by",
-            },
-        ),
-        (
-            "fr",
-            {
-                "sensor.pesees_poids_alice",
-                "sensor.pesees_a_attribuer",
-                "select.pesees_derniere_pesee_de",
-            },
-        ),
-    ],
-)
-async def test_entity_ids(hass, language, expected):
+@pytest.mark.parametrize(("language", "name"), [("en", "Weight"), ("fr", "Poids")])
+async def test_entity_ids_are_in_english(hass, language, name):
     hass.config.language = language
-    entry = await setup(hass, [ALICE])
+    entry = await setup(hass, [ALICE, {"id": "c1", "name": "Chloé B."}])
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    assert {e.entity_id for e in entities if ADDRESS not in e.unique_id} == expected
+    assert {e.entity_id for e in entities} == {
+        "sensor.scale_weight",
+        "sensor.scale_last_weighing",
+        "sensor.weighings_weight_alice",
+        "sensor.weighings_weight_chloe_b",
+        "sensor.weighings_to_assign",
+        "select.weighings_last_weighing_by",
+    }
+    # Names are still translated.
+    assert hass.states.get("sensor.weighings_weight_alice").name.endswith(f"{name} Alice")

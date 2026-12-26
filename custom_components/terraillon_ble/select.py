@@ -37,6 +37,7 @@ class LastPersonSelect(SelectEntity):
     def __init__(self, history: WeighingHistory) -> None:
         self._history = history
         self._attr_options = list(history.people.values())
+        self.entity_id = "select.weighings_last_weighing_by"
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
