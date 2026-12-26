@@ -14,6 +14,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, SIGNAL_HISTORY
+from .dev_migration import async_import
 from .frontend import async_setup_frontend
 from .history import WeighingHistory
 from .scale import TerraillonScale
@@ -36,6 +37,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: TerraillonConfigEntry) -> bool:
     history: WeighingHistory = hass.data[DOMAIN]
+    await async_import(hass, entry, history)
     enabled = _enabled_entries(hass)
     if history.owner_id not in enabled:
         history.owner_id = enabled[0]
