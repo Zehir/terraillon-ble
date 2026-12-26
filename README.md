@@ -104,14 +104,14 @@ People, weighings and settings are kept when you remove a scale, even the last o
 
 ### Page and card
 
-The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, then a graph per person (30 days, 90 days, 1 year or everything). Click a point to see the weighing, change who it belongs to or delete it. Administrators also get the settings there: people, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, and one to hide the graphs, in its visual editor.
+The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, then a graph of everyone (30 days, 90 days, 1 year or everything), each with their color: click a name to hide or show someone. Click a point to see the weighing, change who it belongs to or delete it. Administrators also get the settings there: people and their colors, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, and one to hide the graph, in its visual editor.
 
 The same content is available as a dashboard card, **Terraillon BLE** in the card picker, with nothing else to install:
 
 ```yaml
 type: custom:terraillon-ble-card
 title: Weighings        # optional
-show_chart: false       # optional, hide the graphs
+show_chart: false       # optional, hide the graph
 show_person_weight: false   # optional, hide the weight under each name when assigning
 ```
 

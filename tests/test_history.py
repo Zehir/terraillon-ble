@@ -15,13 +15,13 @@ from pytest_homeassistant_custom_component.common import (
     async_capture_events,
 )
 
-from custom_components.terraillon_ble.const import DOMAIN, EVENT_MEASUREMENT
+from custom_components.terraillon_ble.const import COLORS, DOMAIN, EVENT_MEASUREMENT
 from custom_components.terraillon_ble.history import WeighingHistory
 from custom_components.terraillon_ble.scale import Measurement
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 T0 = datetime(2026, 1, 1, 8, 10, tzinfo=timezone.utc)
-ALICE = {"id": "a1", "name": "Alice", "approximate_weight": 60.0}
+ALICE = {"id": "a1", "name": "Alice", "color": "#338ced", "approximate_weight": 60.0}
 BOB = {"id": "b1", "name": "Bob", "approximate_weight": 80.0}
 
 
@@ -311,7 +311,7 @@ async def test_settings_from_the_page(hass, hass_ws_client):
     assert await call("save_person", name="Bob", person_id="nope") == "not_found"
 
     assert await call("save_person", name="Alicia", person_id=pid, approximate_weight=None) == "ok"
-    assert history.persons == [{"id": pid, "name": "Alicia"}]
+    assert history.persons == [{"id": pid, "name": "Alicia", "color": "#338ced"}]
     assert await call("save_settings", tolerance=1.5, show_person_weight=False) == "ok"
     assert history.tolerance == 1.5
     assert history.show_person_weight is False
@@ -406,3 +406,30 @@ async def test_entity_ids_are_in_english(hass, language, name):
     }
     # Names are still translated.
     assert hass.states.get("sensor.weighings_weight_alice").name.endswith(f"{name} Alice")
+
+
+async def test_colors(hass):
+    history = (await setup(hass, [])).runtime_data.history
+    for name in ("Alice", "Bob", "Carol"):
+        history.async_save_person(None, name, None)
+    alice, bob, _ = history.people
+
+    def colors():
+        return [p["color"] for p in history.persons]
+
+    assert colors() == list(COLORS[:3])
+    history.async_save_person(bob, "Bob", None, "#123456")
+    history.async_save_person(bob, "Bobby", 80)
+    assert colors() == [COLORS[0], "#123456", COLORS[2]]
+    # The others keep theirs, and the one left is given again.
+    history.async_remove_person(alice, True)
+    history.async_save_person(None, "Dave", None)
+    assert colors() == ["#123456", COLORS[2], COLORS[0]]
+
+    # People stored without a color get one.
+    for person in history.persons:
+        del person["color"]
+    await history._store.async_save(history._data())
+    restarted = WeighingHistory(hass)
+    await restarted.async_load()
+    assert [p["color"] for p in restarted.persons] == list(COLORS[:3])

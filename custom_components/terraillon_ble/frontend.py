@@ -17,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     CONF_APPROXIMATE_WEIGHT,
+    CONF_COLOR,
     CONF_SHOW_PERSON_WEIGHT,
     CONF_TOLERANCE,
     DOMAIN,
@@ -71,6 +72,7 @@ def _state(history: WeighingHistory) -> dict[str, Any]:
             {
                 "id": p[CONF_ID],
                 "name": p[CONF_NAME],
+                "color": p.get(CONF_COLOR),
                 "approximate_weight": p.get(CONF_APPROXIMATE_WEIGHT),
                 "points": points[p[CONF_ID]],
             }
@@ -115,6 +117,7 @@ def _known_person(
         vol.Optional("approximate_weight"): vol.Any(
             None, vol.All(vol.Coerce(float), vol.Range(min=1, max=300))
         ),
+        vol.Optional("color"): vol.Match(r"^#[0-9a-fA-F]{6}$"),
     }
 )
 @websocket_api.require_admin
@@ -130,7 +133,9 @@ def ws_save_person(
     if error := history.name_error(msg["name"], person_id):
         connection.send_error(msg["id"], error, error)
         return
-    history.async_save_person(person_id, msg["name"], msg.get("approximate_weight"))
+    history.async_save_person(
+        person_id, msg["name"], msg.get("approximate_weight"), msg.get("color")
+    )
     connection.send_result(msg["id"])
 
 

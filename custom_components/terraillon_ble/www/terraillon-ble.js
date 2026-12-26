@@ -14,8 +14,7 @@ const TEXTS = {
     days30: "30 days",
     days90: "90 days",
     year: "1 year",
-    noPoints: "No weighing over this period.",
-    all: "Everyone",
+    noPoints: "No weighing to show: choose another period or show someone.",
     ever: "All",
     remove: "Delete",
     confirm: "Delete?",
@@ -27,6 +26,7 @@ const TEXTS = {
     add: "Add a person",
     edit: "Edit",
     name: "Name",
+    color: "Color",
     approximate: "Approximate weight (kg)",
     approximateHelp: "Used to recognize this person until their first weighing.",
     save: "Save",
@@ -62,8 +62,7 @@ const TEXTS = {
     days30: "30 jours",
     days90: "90 jours",
     year: "1 an",
-    noPoints: "Aucune pesée sur cette période.",
-    all: "Tout le monde",
+    noPoints: "Aucune pesée à afficher : changez de période ou affichez quelqu'un.",
     ever: "Tout",
     remove: "Supprimer",
     confirm: "Supprimer ?",
@@ -75,6 +74,7 @@ const TEXTS = {
     add: "Ajouter une personne",
     edit: "Modifier",
     name: "Nom",
+    color: "Couleur",
     approximate: "Poids approximatif (kg)",
     approximateHelp: "Sert à reconnaître cette personne jusqu'à sa première pesée.",
     save: "Enregistrer",
@@ -100,6 +100,7 @@ const TEXTS = {
 };
 
 const PAGE_SIZE = 10;
+const HIDDEN_KEY = "terraillon-ble-hidden";
 const WIDE = 560; // px: from this width, the details are beside the graphs
 const DETAILS = 220; // px, width of the details
 const GAP = 24; // px
@@ -154,19 +155,24 @@ const STYLE = `
   }
   .people small { display: block; color: var(--secondary-text-color); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
-  .pending + .chips, .actions + .chips { margin-top: 20px; }
-  .chips button { border-radius: 20px; }
-  .chips button[aria-pressed="true"] {
-    background: var(--primary-color); border-color: var(--primary-color);
-    color: var(--text-primary-color, #fff);
+  .chips { margin-top: 12px; }
+  .chips button { border-radius: 20px; display: flex; align-items: center; gap: 8px; }
+  .chips small { color: var(--secondary-text-color); }
+  .chips button[aria-pressed="false"] { border-style: dashed; color: var(--secondary-text-color); }
+  .chips button[aria-pressed="false"] .swatch { background: none; }
+  .swatch {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none;
+    background: var(--person); border: 2px solid var(--person);
   }
+  .tip .swatch { margin-right: 6px; }
+  input[type="color"] { width: 64px; padding: 4px; cursor: pointer; }
   .row { padding: 8px 0; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
   .view { display: grid; gap: 12px; margin-top: 12px; }
   .view.wide { grid-template-columns: minmax(0, 1fr) ${DETAILS}px; gap: ${GAP}px; align-items: start; }
   .wide .details { order: 1; }
   .details {
     position: sticky; top: calc(var(--header-height, 56px) + 8px); z-index: 1; padding: 12px;
-    border: 1px solid var(--primary-color); border-radius: 12px;
+    border: 2px solid var(--person); border-radius: 12px;
     background: var(--card-background-color, #fff);
   }
   .details .weight { font-size: 1.7em; line-height: 1.2; }
@@ -179,7 +185,6 @@ const STYLE = `
   .delete { border-color: transparent; padding: 4px 9px; color: var(--secondary-text-color); }
   .delete.sure { color: var(--error-color, #db4437); border-color: currentColor; }
   .chart { position: relative; margin-bottom: 12px; }
-  .chart .line { justify-content: space-between; margin-top: 8px; }
   .chart svg {
     width: 100%; height: auto; fill: none; touch-action: manipulation; cursor: pointer; border-radius: 8px;
     font-size: 12px; font-variant-numeric: tabular-nums;
@@ -187,7 +192,7 @@ const STYLE = `
   .chart svg:focus-visible { outline: 2px solid var(--primary-color); }
   .chart text { fill: var(--secondary-text-color); }
   .grid { stroke: var(--divider-color, #e0e0e0); }
-  .curve, .dots, .ring { stroke: var(--primary-color); stroke-linecap: round; stroke-linejoin: round; }
+  .curve, .dots, .ring { stroke: var(--person); stroke-linecap: round; stroke-linejoin: round; }
   .curve { stroke-width: 2; }
   .ring { stroke: var(--ha-card-background, var(--card-background-color, #fff)); }
   .cross { stroke: var(--secondary-text-color); }
@@ -223,6 +228,8 @@ const STYLE = `
   }
 `;
 
+const color = (person) => person?.color || "var(--primary-color)";
+
 /** Text always goes through textContent: names come from the user. */
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -256,7 +263,12 @@ class TerraillonBleCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = {};
     this._data = null;
-    this._filter = null; // person id, or null for everyone
+    this._hidden = new Set(); // ids of the people not shown
+    try {
+      this._hidden = new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY)) || []);
+    } catch (err) {
+      // No storage, or unreadable: everyone is shown.
+    }
     this._shown = 0; // number of weighings to assign listed, 0 for the default
     this._period = "days90";
     this._selected = null; // weighing shown in detail
@@ -600,7 +612,7 @@ class TerraillonBleCard extends HTMLElement {
     if (usual != null) details.unshift(`~ ${this._weight(usual)}`);
     return el("div", { className: "row line" },
       el("div", { className: "grow" },
-        el("div", { className: "name", textContent: person.name }),
+        el("div", { className: "name" }, this._swatch(person), ` ${person.name}`),
         el("div", { className: "date", textContent: details.join(" · ") })
       ),
       this._control("button", `edit-${person.id}`, {
@@ -611,6 +623,7 @@ class TerraillonBleCard extends HTMLElement {
             person_id: person.id,
             name: person.name,
             weight: this._typed(person.approximate_weight),
+            color: person.color,
           }),
       })
     );
@@ -642,7 +655,12 @@ class TerraillonBleCard extends HTMLElement {
         else {
           this._set(
             "save_person",
-            { ...target, name: form.name, approximate_weight: weight },
+            {
+              ...target,
+              name: form.name,
+              approximate_weight: weight,
+              ...(form.color ? { color: form.color } : {}),
+            },
             close
           );
         }
@@ -679,6 +697,12 @@ class TerraillonBleCard extends HTMLElement {
         },
         { inputMode: "decimal" }
       ),
+      // Someone new gets a color on their own, to change afterwards.
+      person
+        ? this._field(`color-${form.person_id}`, "color", null, form.color, (value) => {
+            form.color = value;
+          }, { type: "color" })
+        : "",
       el("div", { className: "actions" },
         this._control("button", `save-${form.person_id}`, {
           className: "main",
@@ -781,26 +805,46 @@ class TerraillonBleCard extends HTMLElement {
     );
   }
 
-  _chips(data, filter) {
-    const chips = [{ id: null, name: this._text("all") }, ...data.people].map((person) =>
-      this._control("button", `filter-${person.id}`, {
-        textContent: person.name,
-        "aria-pressed": String(person.id === filter),
-        onclick: () => {
-          this._filter = person.id;
-          this._render();
+  /** Legend of the graph: a click hides or shows someone. */
+  _chips(data) {
+    const chips = data.people.map((person) => {
+      const visible = !this._hidden.has(person.id);
+      const latest = person.weighings[person.weighings.length - 1];
+      return this._control("button", `toggle-${person.id}`, {
+          "aria-pressed": String(visible),
+          onclick: () => {
+            if (visible) this._hidden.add(person.id);
+            else this._hidden.delete(person.id);
+            this._remember();
+            this._render();
+          },
         },
-      })
-    );
+        this._swatch(person),
+        el("span", { className: "name", textContent: person.name }),
+        latest ? el("small", { textContent: this._weight(latest.weight) }) : null
+      );
+    });
     return el("div", { className: "chips" }, ...chips);
   }
 
-  // Graphs: one per person, each with its own scale, over the same period
+  _swatch(person) {
+    const swatch = el("span", { className: "swatch" });
+    swatch.style.setProperty("--person", color(person));
+    return swatch;
+  }
+
+  /** People hidden stay so in this browser. */
+  _remember() {
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...this._hidden]));
+    } catch (err) {
+      // No storage: forgotten when leaving the page.
+    }
+  }
+
+  // Graph: everyone together, on the same scale
 
   _view(card, data) {
-    const filter = data.people.some((p) => p.id === this._filter) ? this._filter : null;
-    if (data.people.length > 1) card.append(this._chips(data, filter));
-
     const period = this._control("select", "period", {
       "aria-label": this._text("period"),
       onchange: (event) => {
@@ -815,11 +859,12 @@ class TerraillonBleCard extends HTMLElement {
     card.append(
       el("div", { className: "heading" }, el("h3", { textContent: this._text("chart") }), period)
     );
+    if (data.people.length > 1) card.append(this._chips(data));
 
     const now = Date.now() / 1000;
     const since = now - PERIODS[this._period];
     const shown = data.people
-      .filter((person) => !filter || person.id === filter)
+      .filter((person) => data.people.length < 2 || !this._hidden.has(person.id))
       .map((person) => ({ person, points: person.weighings.filter((w) => w.time >= since) }))
       .filter(({ points }) => points.length);
     if (!shown.length) {
@@ -834,12 +879,7 @@ class TerraillonBleCard extends HTMLElement {
       // Start at the first weighing rather than with an empty stretch.
       const end = Math.max(now, all[all.length - 1].time);
       const start = Math.min(end - DAY, all[0].time);
-      const height = shown.length > 1 ? 130 : 190;
-      charts.append(
-        ...shown.map(({ person, points }) =>
-          this._chart(person, points, start, end, height, selected)
-        )
-      );
+      charts.append(this._chart(shown, all, start, end, selected));
     }
     const wide = this._wide && this._config.show_chart !== false;
     card.append(
@@ -854,11 +894,11 @@ class TerraillonBleCard extends HTMLElement {
   _selection(all) {
     const wanted = this._selected;
     if (!wanted) return all[all.length - 1];
-    return (
-      all.find((w) => w.id === wanted.id) ||
-      all.reduce((best, w) =>
-        Math.abs(w.time - wanted.time) <= Math.abs(best.time - wanted.time) ? w : best
-      )
+    const found = all.find((w) => w.id === wanted.id);
+    if (found) return found;
+    const same = all.filter((w) => w.person_id === wanted.person_id);
+    return (same.length ? same : all).reduce((best, w) =>
+      Math.abs(w.time - wanted.time) <= Math.abs(best.time - wanted.time) ? w : best
     );
   }
 
@@ -873,6 +913,8 @@ class TerraillonBleCard extends HTMLElement {
     const person = this._control("select", "person", {
       onchange: (event) => {
         this._selected = weighing;
+        this._hidden.delete(event.target.value); // or the weighing would vanish
+        this._remember();
         this._assign(weighing, data.people.find((p) => p.id === event.target.value));
       },
     });
@@ -894,7 +936,8 @@ class TerraillonBleCard extends HTMLElement {
       step("previous", PREVIOUS, all[index - 1]),
       step("next", NEXT, all[index + 1])
     );
-    return el("div", { className: "details" },
+    const owner = data.people.find((p) => p.id === weighing.person_id);
+    const details = el("div", { className: "details" },
       el("div", { className: "line" },
         el("div", { className: "grow" },
           el("div", { className: "weight", textContent: this._weight(weighing.weight) }),
@@ -905,12 +948,16 @@ class TerraillonBleCard extends HTMLElement {
       el("label", {}, this._text("assignedTo"), person),
       steps
     );
+    details.style.setProperty("--person", color(owner));
+    return details;
   }
 
-  _chart(person, points, start, end, height, selected) {
+  /** `shown`: people and their points; `points`: all of them, by time. */
+  _chart(shown, points, start, end, selected) {
     const wide = this._wide && this._config.show_chart !== false;
     // Without the padding of the card, nor the details beside.
     const width = Math.max((this._width || 360) - 34 - (wide ? DETAILS + GAP : 0), 180);
+    const height = wide ? 280 : 230;
     const area = { left: 38, right: width - 10, top: 10, bottom: height - 24 };
 
     // Vertical scale: round steps, and at least 2 kg so that small changes stay small.
@@ -920,7 +967,7 @@ class TerraillonBleCard extends HTMLElement {
     const missing = Math.max(0, 2 - (high - low)) / 2;
     low -= missing;
     high += missing;
-    const step = [0.5, 1, 2, 5, 10, 20, 50].find((s) => (high - low) / s <= 3) || 100;
+    const step = [0.5, 1, 2, 5, 10, 20, 50].find((s) => (high - low) / s <= 4) || 100;
     low = Math.floor(low / step) * step;
     high = Math.ceil(high / step) * step;
 
@@ -950,37 +997,42 @@ class TerraillonBleCard extends HTMLElement {
       );
     });
 
-    // Every dot in a single path: zero-length strokes with round ends.
-    const dots = places.map((place) => `M${at(place)}h0`).join("");
-    const size = (area.right - area.left) / points.length < 20 ? 5 : 8;
-    const latest = points[points.length - 1];
-    const mark = (index) => [
-      shape("line", {
-        class: "cross", x1: places[index][0], x2: places[index][0], y1: area.top, y2: area.bottom,
-      }),
-      shape("path", { class: "ring", d: `M${at(places[index])}h0`, "stroke-width": 16 }),
-      shape("path", { class: "dots", d: `M${at(places[index])}h0`, "stroke-width": 12 }),
-    ];
+    // Every dot of someone in a single path: zero-length strokes with round ends.
+    const longest = shown.reduce((most, person) => Math.max(most, person.points.length), 0);
+    const size = (area.right - area.left) / longest < 20 ? 5 : 8;
+    const curves = shown.map(({ person, points: own }) => {
+      const spots = own.map((w) => at([x(w.time), y(w.weight)]));
+      const dots = spots.map((spot) => `M${spot}h0`).join("");
+      return shape("g", { style: `--person: ${color(person)}`, "data-person": person.id },
+        shape("path", { class: "curve", d: `M${spots.join("L")}` }),
+        shape("path", { class: "ring", d: size === 8 ? dots : "", "stroke-width": size + 4 }),
+        shape("path", { class: "dots", d: dots, "stroke-width": size })
+      );
+    });
+    const owner = (w) => shown.find(({ person }) => person.id === w.person_id).person;
+    const mark = (index) =>
+      shape("g", { style: `--person: ${color(owner(points[index]))}` },
+        shape("line", {
+          class: "cross", x1: places[index][0], x2: places[index][0], y1: area.top, y2: area.bottom,
+        }),
+        shape("path", { class: "ring", d: `M${at(places[index])}h0`, "stroke-width": 16 }),
+        shape("path", { class: "dots", d: `M${at(places[index])}h0`, "stroke-width": 12 })
+      );
     const chosen = points.indexOf(selected);
-    const spoken = selected && chosen >= 0 ? selected : latest;
     const hovered = shape("g");
     const svg = shape("svg", {
         viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: "img",
         "aria-label":
-          `${this._text("chart")}, ${person.name}: ${this._weight(spoken.weight)}, ` +
-          this._date(spoken.time * 1000),
+          `${this._text("chart")}, ${owner(selected).name}: ${this._weight(selected.weight)}, ` +
+          this._date(selected.time * 1000),
       },
       ...grid,
-      shape("path", { class: "curve", d: `M${places.map(at).join("L")}` }),
-      shape("path", { class: "ring", d: size === 8 ? dots : "", "stroke-width": size + 4 }),
-      shape("path", { class: "dots", d: dots, "stroke-width": size }),
-      ...(chosen >= 0 ? mark(chosen) : []),
+      ...curves,
+      mark(chosen),
       hovered
     );
-    svg.dataset.key = `chart-${person.id}`;
+    svg.dataset.key = "chart";
     const tip = el("div", { className: "tip", hidden: true, "aria-hidden": "true" });
-    const plot = el("div", {}, svg, tip);
-    plot.style.position = "relative";
 
     const nearest = (event) => {
       const box = svg.getBoundingClientRect();
@@ -989,8 +1041,8 @@ class TerraillonBleCard extends HTMLElement {
       let best = 0;
       let least = Infinity;
       places.forEach(([px, py], index) => {
-        // The time matters most; the height tells apart weighings minutes away.
-        const distance = (px - left) ** 2 + (py - top) ** 2 / 9;
+        // The time matters most; the height tells apart people and close weighings.
+        const distance = (px - left) ** 2 + (py - top) ** 2 / 4;
         if (distance < least) {
           least = distance;
           best = index;
@@ -1002,9 +1054,12 @@ class TerraillonBleCard extends HTMLElement {
       if (event.pointerType !== "mouse") return; // a touch selects, the details say the rest
       const index = nearest(event);
       const [left, top] = places[index];
-      hovered.replaceChildren(...mark(index));
+      hovered.replaceChildren(mark(index));
       tip.replaceChildren(
         el("strong", { textContent: this._weight(points[index].weight) }),
+        shown.length > 1
+          ? el("div", {}, this._swatch(owner(points[index])), owner(points[index]).name)
+          : "",
         el("span", { textContent: this._date(points[index].time * 1000) })
       );
       tip.hidden = false;
@@ -1024,17 +1079,10 @@ class TerraillonBleCard extends HTMLElement {
       const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (!move) return;
       event.preventDefault();
-      const from = chosen >= 0 ? chosen : points.length;
-      this._select(points[Math.min(Math.max(from + move, 0), points.length - 1)]);
+      this._select(points[Math.min(Math.max(chosen + move, 0), points.length - 1)]);
     });
 
-    return el("div", { className: "chart" },
-      el("div", { className: "line" },
-        el("span", { className: "name", textContent: person.name }),
-        el("span", { className: "weight", textContent: this._weight(latest.weight) })
-      ),
-      plot
-    );
+    return el("div", { className: "chart" }, svg, tip);
   }
 
   /** Label of the time axis, as precise as the period needs. */

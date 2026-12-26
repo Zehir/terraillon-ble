@@ -25,7 +25,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    COLORS,
     CONF_APPROXIMATE_WEIGHT,
+    CONF_COLOR,
     CONF_PEOPLE,
     CONF_SHOW_PERSON_WEIGHT,
     CONF_TOLERANCE,
@@ -104,7 +106,9 @@ class WeighingHistory:
     async def async_load(self) -> None:
         if (data := await self._store.async_load()) is None:
             return
-        self.persons = data[CONF_PEOPLE]
+        self.persons = []
+        for person in data[CONF_PEOPLE]:
+            self.persons.append({CONF_COLOR: self._free_color(), **person})
         self.weighings = [Weighing.from_dict(item) for item in data["weighings"]]
         self._deleted = data["deleted"]
         self.tolerance = data[CONF_TOLERANCE]
@@ -131,10 +135,17 @@ class WeighingHistory:
 
     @callback
     def async_save_person(
-        self, person_id: str | None, name: str, approximate_weight: float | None
+        self,
+        person_id: str | None,
+        name: str,
+        approximate_weight: float | None,
+        color: str | None = None,
     ) -> None:
-        """Add a person, or edit the one given."""
-        person = {CONF_ID: person_id or uuid4().hex, CONF_NAME: name}
+        """Add a person, or edit the one given. Without a color, keep it or choose one."""
+        if color is None:
+            current = next((p for p in self.persons if p[CONF_ID] == person_id), {})
+            color = current.get(CONF_COLOR) or self._free_color()
+        person = {CONF_ID: person_id or uuid4().hex, CONF_NAME: name, CONF_COLOR: color}
         if approximate_weight is not None:
             person[CONF_APPROXIMATE_WEIGHT] = approximate_weight
         if person_id is None:
@@ -144,6 +155,11 @@ class WeighingHistory:
             if self.latest_of(person_id) is not None:
                 self._write_statistics(person_id, set())  # follow the name
         self._people_changed()
+
+    def _free_color(self) -> str:
+        """The first color used the least."""
+        used = [p.get(CONF_COLOR) for p in self.persons]
+        return min(COLORS, key=used.count)
 
     @callback
     def async_remove_person(self, person_id: str, delete_weighings: bool) -> None:
