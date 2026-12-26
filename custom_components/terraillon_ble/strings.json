@@ -2,8 +2,15 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "user": {"title": "Terraillon scale", "data": {"address": "Scale"}},
-      "bluetooth_confirm": {"description": "Add scale {name}?"}
+      "user": {
+        "title": "Terraillon scale",
+        "data": {
+          "address": "Scale"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Add scale {name}?"
+      }
     },
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
@@ -12,8 +19,163 @@
   },
   "entity": {
     "sensor": {
-      "weight": {"name": "Weight"},
-      "last_weighing": {"name": "Last weighing"}
+      "weight": {
+        "name": "Weight"
+      },
+      "last_weighing": {
+        "name": "Last weighing"
+      },
+      "person_weight": {
+        "name": "Weight {person}"
+      },
+      "unassigned": {
+        "name": "Weighings to assign"
+      }
+    },
+    "select": {
+      "last_person": {
+        "name": "Last weighing by"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bathroom scale",
+        "description": "Weighings to assign: {unassigned}",
+        "menu_options": {
+          "add_person": "Add a person",
+          "edit_person": "Edit a person",
+          "remove_person": "Remove a person",
+          "weighings": "Assign or delete weighings",
+          "settings": "Settings"
+        }
+      },
+      "add_person": {
+        "title": "Add a person",
+        "data": {
+          "name": "Name",
+          "approximate_weight": "Approximate weight"
+        },
+        "data_description": {
+          "approximate_weight": "Used to recognize this person until their first weighing. Without it, weighings have to be assigned by hand until this person has one."
+        }
+      },
+      "edit_person": {
+        "title": "Edit a person",
+        "data": {
+          "person": "Person"
+        }
+      },
+      "edit_person_details": {
+        "title": "Edit a person",
+        "data": {
+          "name": "Name",
+          "approximate_weight": "Approximate weight"
+        },
+        "data_description": {
+          "approximate_weight": "Only used while this person has no weighing."
+        }
+      },
+      "remove_person": {
+        "title": "Remove a person",
+        "data": {
+          "person": "Person",
+          "delete_weighings": "Also delete their weighings"
+        },
+        "data_description": {
+          "delete_weighings": "Otherwise they go back to the weighings to assign."
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "tolerance": "Tolerance"
+        },
+        "data_description": {
+          "tolerance": "A weighing is assigned on its own when a single person's weight is within this distance."
+        }
+      },
+      "weighings": {
+        "title": "Weighings",
+        "data": {
+          "show": "Show"
+        }
+      },
+      "edit_weighings": {
+        "title": "Weighings",
+        "description": "The 200 most recent weighings at most.",
+        "data": {
+          "weighings": "Weighings",
+          "action": "Assign to"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Enter a name.",
+      "name_exists": "This name is already used.",
+      "no_weighings": "No weighing to show.",
+      "none_selected": "Select at least one weighing."
+    },
+    "abort": {
+      "not_loaded": "The scale is not loaded: enable it first."
+    }
+  },
+  "selector": {
+    "person": {
+      "options": {
+        "all": "All weighings",
+        "unassigned": "Nobody (to assign)",
+        "delete": "Delete these weighings"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_weighing": {
+      "message": "Unknown weighing: {weighing_id}"
+    },
+    "unknown_person": {
+      "message": "Unknown person: {person}"
+    }
+  },
+  "services": {
+    "get_weighings": {
+      "name": "Get weighings",
+      "description": "Returns the stored weighings, oldest first.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Only the weighings of this person."
+        },
+        "unassigned": {
+          "name": "To assign",
+          "description": "Only the weighings assigned to nobody."
+        }
+      }
+    },
+    "assign_weighing": {
+      "name": "Assign weighings",
+      "description": "Assigns weighings to a person.",
+      "fields": {
+        "weighing_id": {
+          "name": "Weighing IDs",
+          "description": "From the event or the Get weighings action."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Name of the person. Leave empty to unassign."
+        }
+      }
+    },
+    "delete_weighing": {
+      "name": "Delete weighings",
+      "description": "Deletes weighings for good.",
+      "fields": {
+        "weighing_id": {
+          "name": "Weighing IDs",
+          "description": "From the event or the Get weighings action."
+        }
+      }
     }
   }
 }

@@ -1,6 +1,7 @@
 {
   "domain": "terraillon_ble",
   "name": "Terraillon BLE",
+  "after_dependencies": ["recorder"],
   "bluetooth": [
     {"service_uuid": "00007802-0000-1000-8000-00805f9b34fb", "connectable": true}
   ],

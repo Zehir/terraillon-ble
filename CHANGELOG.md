@@ -5,6 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- One history per person: add people in the integration's options. Weighings are
+  assigned on their own when a single person matches, and wait to be assigned
+  otherwise.
+- Assign, correct or delete weighings from the options, with the
+  `get_weighings`, `assign_weighing` and `delete_weighing` actions, or, for the
+  latest one, with a select entity.
+- Weight sensor and long-term statistic for each person, and a sensor counting
+  the weighings to assign.
+- `weighing_id` and `person` in the `terraillon_ble_measurement` event.
+
+### Changed
+
+- The minimum version is now Home Assistant 2025.10. Detecting that the scale is
+  awake already needed it: 2025.1 was announced by mistake.
+
 ## [0.2.0] - 2026-12-14
 
 ### Changed

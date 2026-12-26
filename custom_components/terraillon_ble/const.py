@@ -24,3 +24,10 @@ TIMESTAMP_OFFSET = 1262304000
 
 EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
 SIGNAL_MEASUREMENT = f"{DOMAIN}_measurement_{{}}"
+SIGNAL_HISTORY = f"{DOMAIN}_history_{{}}"
+
+# Options
+CONF_PEOPLE = "people"
+CONF_APPROXIMATE_WEIGHT = "approximate_weight"
+CONF_TOLERANCE = "tolerance"
+DEFAULT_TOLERANCE = 3.0  # kg

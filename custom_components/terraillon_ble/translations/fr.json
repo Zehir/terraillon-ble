@@ -24,6 +24,157 @@
       },
       "last_weighing": {
         "name": "Dernière pesée"
+      },
+      "person_weight": {
+        "name": "Poids {person}"
+      },
+      "unassigned": {
+        "name": "Pesées à attribuer"
+      }
+    },
+    "select": {
+      "last_person": {
+        "name": "Dernière pesée de"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pèse-personne",
+        "description": "Pesées à attribuer : {unassigned}",
+        "menu_options": {
+          "add_person": "Ajouter une personne",
+          "edit_person": "Modifier une personne",
+          "remove_person": "Supprimer une personne",
+          "weighings": "Attribuer ou supprimer des pesées",
+          "settings": "Réglages"
+        }
+      },
+      "add_person": {
+        "title": "Ajouter une personne",
+        "data": {
+          "name": "Nom",
+          "approximate_weight": "Poids approximatif"
+        },
+        "data_description": {
+          "approximate_weight": "Sert à reconnaître cette personne jusqu'à sa première pesée. Sans lui, les pesées sont à attribuer à la main tant que cette personne n'en a aucune."
+        }
+      },
+      "edit_person": {
+        "title": "Modifier une personne",
+        "data": {
+          "person": "Personne"
+        }
+      },
+      "edit_person_details": {
+        "title": "Modifier une personne",
+        "data": {
+          "name": "Nom",
+          "approximate_weight": "Poids approximatif"
+        },
+        "data_description": {
+          "approximate_weight": "Utilisé seulement tant que cette personne n'a aucune pesée."
+        }
+      },
+      "remove_person": {
+        "title": "Supprimer une personne",
+        "data": {
+          "person": "Personne",
+          "delete_weighings": "Supprimer aussi ses pesées"
+        },
+        "data_description": {
+          "delete_weighings": "Sinon, elles retournent dans les pesées à attribuer."
+        }
+      },
+      "settings": {
+        "title": "Réglages",
+        "data": {
+          "tolerance": "Tolérance"
+        },
+        "data_description": {
+          "tolerance": "Une pesée est attribuée automatiquement quand le poids d'une seule personne est à moins de cet écart."
+        }
+      },
+      "weighings": {
+        "title": "Pesées",
+        "data": {
+          "show": "Afficher"
+        }
+      },
+      "edit_weighings": {
+        "title": "Pesées",
+        "description": "Les 200 pesées les plus récentes au maximum.",
+        "data": {
+          "weighings": "Pesées",
+          "action": "Attribuer à"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Saisir un nom.",
+      "name_exists": "Ce nom est déjà utilisé.",
+      "no_weighings": "Aucune pesée à afficher.",
+      "none_selected": "Sélectionner au moins une pesée."
+    },
+    "abort": {
+      "not_loaded": "La balance n'est pas chargée : l'activer d'abord."
+    }
+  },
+  "selector": {
+    "person": {
+      "options": {
+        "all": "Toutes les pesées",
+        "unassigned": "Personne (à attribuer)",
+        "delete": "Supprimer ces pesées"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_weighing": {
+      "message": "Pesée inconnue : {weighing_id}"
+    },
+    "unknown_person": {
+      "message": "Personne inconnue : {person}"
+    }
+  },
+  "services": {
+    "get_weighings": {
+      "name": "Lire les pesées",
+      "description": "Renvoie les pesées enregistrées, de la plus ancienne à la plus récente.",
+      "fields": {
+        "person": {
+          "name": "Personne",
+          "description": "Seulement les pesées de cette personne."
+        },
+        "unassigned": {
+          "name": "À attribuer",
+          "description": "Seulement les pesées attribuées à personne."
+        }
+      }
+    },
+    "assign_weighing": {
+      "name": "Attribuer des pesées",
+      "description": "Attribue des pesées à une personne.",
+      "fields": {
+        "weighing_id": {
+          "name": "Identifiants des pesées",
+          "description": "Fournis par l'événement ou l'action Lire les pesées."
+        },
+        "person": {
+          "name": "Personne",
+          "description": "Nom de la personne. Laisser vide pour retirer l'attribution."
+        }
+      }
+    },
+    "delete_weighing": {
+      "name": "Supprimer des pesées",
+      "description": "Supprime définitivement des pesées.",
+      "fields": {
+        "weighing_id": {
+          "name": "Identifiants des pesées",
+          "description": "Fournis par l'événement ou l'action Lire les pesées."
+        }
       }
     }
   }

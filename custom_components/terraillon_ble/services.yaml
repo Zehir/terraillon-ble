@@ -1,0 +1,30 @@
+get_weighings:
+  fields:
+    person:
+      example: Alice
+      selector:
+        text:
+    unassigned:
+      default: false
+      selector:
+        boolean:
+
+assign_weighing:
+  fields:
+    weighing_id:
+      required: true
+      selector:
+        text:
+          multiple: true
+    person:
+      example: Alice
+      selector:
+        text:
+
+delete_weighing:
+  fields:
+    weighing_id:
+      required: true
+      selector:
+        text:
+          multiple: true

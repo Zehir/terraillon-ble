@@ -1,6 +1,6 @@
 # Terraillon BLE
 
-[![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
+[![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-%232C3E50?logo=homeassistantcommunitystore&logoColor=41BDF5&style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories/)
 [![GitHub Release](https://img.shields.io/github/v/release/Zehir/terraillon-ble?sort=semver&display_name=release&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/releases/latest)
 [![Validate](https://img.shields.io/github/actions/workflow/status/Zehir/terraillon-ble/validate.yml?branch=main&label=Validate&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/actions/workflows/validate.yml)
@@ -11,7 +11,7 @@
 
 Home Assistant integration for **Terraillon Bluetooth bathroom scales** (smart scale Web Coach One, CS4123PB), fully local: Home Assistant talks to the scale over Bluetooth, no Terraillon app or cloud needed.
 
-Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
+Requires [Home Assistant 2025.10](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
 
 <!-- description_end -->
 
@@ -74,11 +74,48 @@ weight: 72.4            # kg
 timestamp: "2026-12-13T19:57:25+00:00"
 latest: true            # newest weighing of this sync
 raw: "9f283200fe..."    # raw frame, for debugging
+weighing_id: "3f0c..."
+person: Alice
 ```
 
-Use it to split weighings between people, for example by weight range:
+`weighing_id` and `person` tell which stored weighing it is and who it was assigned to (`null` when in doubt), see below.
+
+## People
+
+One history per person, kept by the integration. Open **Settings → Devices & services → Terraillon BLE → Configure** to:
+
+- **Add, edit or remove a person.** An approximate weight helps to recognize them until their first weighing.
+- **Assign or delete weighings.** Pick one or more weighings, then who they belong to, or delete them.
+- **Settings**: the tolerance, 3 kg by default.
+
+A new weighing is assigned on its own when a single person's weight, taken from their closest weighing in time, is within the tolerance. When several people match, or none, it waits for you to assign it. The same goes while someone's weight is unknown (no weighing and no approximate weight).
+
+Once there is at least one person, the scale also gets:
+
+| Entity | Description |
+|---|---|
+| `sensor.<name>_weight_<person>` | Latest weight of this person (kg) |
+| `sensor.<name>_weighings_to_assign` | Number of weighings assigned to nobody |
+| `select.<name>_last_weighing_by` | Who the latest weighing belongs to: pick someone to assign or correct it from a dashboard |
+
+(Entity IDs follow the language of Home Assistant.)
+
+### Graphs
+
+Each person has a long-term statistic, `<name> <person>`, to show with a **Statistics graph** card. It uses the real time of each weighing and follows corrections: a deleted or reassigned weighing disappears from it. The state history of the sensor (History panel) can't be rewritten and keeps the wrong value until Home Assistant purges it, after 10 days by default.
+
+### Actions
+
+| Action | Description |
+|---|---|
+| `terraillon_ble.get_weighings` | Returns the weighings, optionally of one `person` or only the `unassigned` ones |
+| `terraillon_ble.assign_weighing` | Assigns `weighing_id` to `person` (a name), or to nobody without it |
+| `terraillon_ble.delete_weighing` | Deletes `weighing_id` |
+
+For example, to be asked on your phone when in doubt:
 
 ```yaml
+mode: parallel
 triggers:
   - trigger: event
     event_type: terraillon_ble_measurement
@@ -86,13 +123,34 @@ triggers:
       latest: true
 conditions:
   - condition: template
-    value_template: "{{ 60 <= trigger.event.data.weight <= 80 }}"
+    value_template: "{{ trigger.event.data.person is none and trigger.event.data.weighing_id is not none }}"
 actions:
-  - action: input_number.set_value
-    target:
-      entity_id: input_number.weight_alice
+  - variables:
+      id: "{{ trigger.event.data.weighing_id }}"
+  - action: notify.mobile_app_my_phone
     data:
-      value: "{{ trigger.event.data.weight }}"
+      message: "{{ trigger.event.data.weight }} kg: who is it?"
+      data:
+        actions:
+          - action: "ALICE_{{ id }}"
+            title: Alice
+          - action: "BOB_{{ id }}"
+            title: Bob
+  - wait_for_trigger:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "ALICE_{{ id }}"
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "BOB_{{ id }}"
+    timeout: "12:00:00"
+    continue_on_timeout: false
+  - action: terraillon_ble.assign_weighing
+    data:
+      weighing_id: "{{ id }}"
+      person: "{{ 'Alice' if wait.trigger.event.data.action.startswith('ALICE') else 'Bob' }}"
 ```
 
 ## How it works

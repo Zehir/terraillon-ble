@@ -44,6 +44,7 @@ from .const import (
     UPLOAD_PASSWORD,
     UPLOAD_PROFILE_ECHO,
 )
+from .history import WeighingHistory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -91,9 +92,10 @@ def password_from_address(address: str) -> int:
 class TerraillonScale:
     """One scale."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, history: WeighingHistory) -> None:
         self.hass = hass
         self.entry = entry
+        self.history = history
         self.address: str = entry.data[CONF_ADDRESS]
         self._busy = False
         self._last_session = 0.0
@@ -277,11 +279,13 @@ class TerraillonScale:
         if not measurements:
             return
         # The scale may send several stored weighings: the newest one counts.
-        latest = max(
-            measurements,
-            key=lambda m: m.timestamp or datetime.min.replace(tzinfo=timezone.utc),
+        # Oldest first, so that each one helps to recognize the next.
+        measurements.sort(
+            key=lambda m: m.timestamp or datetime.min.replace(tzinfo=timezone.utc)
         )
+        latest = measurements[-1]
         for m in measurements:
+            weighing = self.history.async_add(m.weight, m.timestamp, m.raw)
             self.hass.bus.async_fire(
                 EVENT_MEASUREMENT,
                 {
@@ -290,6 +294,8 @@ class TerraillonScale:
                     "timestamp": m.timestamp.isoformat() if m.timestamp else None,
                     "latest": m is latest,
                     "raw": m.raw,
+                    "weighing_id": weighing.id if weighing else None,
+                    "person": self.history.people.get(weighing.person_id) if weighing else None,
                 },
             )
         async_dispatcher_send(self.hass, SIGNAL_MEASUREMENT.format(self.address), latest)
