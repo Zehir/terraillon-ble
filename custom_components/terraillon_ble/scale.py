@@ -277,10 +277,10 @@ class TerraillonScale:
         if not measurements:
             return
         # The scale may send several stored weighings: the newest one counts.
-        latest = max(
-            measurements,
-            key=lambda m: m.timestamp or datetime.min.replace(tzinfo=timezone.utc),
+        measurements.sort(
+            key=lambda m: m.timestamp or datetime.min.replace(tzinfo=timezone.utc)
         )
+        latest = measurements[-1]
         for m in measurements:
             self.hass.bus.async_fire(
                 EVENT_MEASUREMENT,

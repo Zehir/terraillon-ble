@@ -1,6 +1,6 @@
 # Terraillon BLE
 
-[![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
+[![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-%232C3E50?logo=homeassistantcommunitystore&logoColor=41BDF5&style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories/)
 [![GitHub Release](https://img.shields.io/github/v/release/Zehir/terraillon-ble?sort=semver&display_name=release&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/releases/latest)
 [![Validate](https://img.shields.io/github/actions/workflow/status/Zehir/terraillon-ble/validate.yml?branch=main&label=Validate&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/actions/workflows/validate.yml)
@@ -11,7 +11,7 @@
 
 Home Assistant integration for **Terraillon Bluetooth bathroom scales** (smart scale Web Coach One, CS4123PB), fully local: Home Assistant talks to the scale over Bluetooth, no Terraillon app or cloud needed.
 
-Requires [Home Assistant 2025.1](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
+Requires [Home Assistant 2025.10](https://www.home-assistant.io/)+ with Bluetooth (a local adapter or an [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html)).
 
 <!-- description_end -->
 
@@ -76,24 +76,11 @@ latest: true            # newest weighing of this sync
 raw: "9f283200fe..."    # raw frame, for debugging
 ```
 
-Use it to split weighings between people, for example by weight range:
+(Entity IDs are in English whatever the language of Home Assistant.)
 
-```yaml
-triggers:
-  - trigger: event
-    event_type: terraillon_ble_measurement
-    event_data:
-      latest: true
-conditions:
-  - condition: template
-    value_template: "{{ 60 <= trigger.event.data.weight <= 80 }}"
-actions:
-  - action: input_number.set_value
-    target:
-      entity_id: input_number.weight_alice
-    data:
-      value: "{{ trigger.event.data.weight }}"
-```
+## Several people
+
+This integration only talks to the scale. To keep one history per person, use [People Weight Tracker](https://github.com/Zehir/people-weight-tracker): it assigns each weighing to the right person on its own, lets you choose when in doubt, correct mistakes, and see everyone on a graph. It works with any scale, and gets the exact time and the stored weighings from this one.
 
 ## How it works
 

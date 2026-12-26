@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Entity IDs are in English whatever the language of Home Assistant. Existing
+  entities keep theirs.
+- The minimum version is now Home Assistant 2025.10. Detecting that the scale is
+  awake already needed it: 2025.1 was announced by mistake.
+- When the scale sends several stored weighings, their events are fired from the
+  oldest to the newest.
+- To split weighings between people, the documentation now points to
+  [People Weight Tracker](https://github.com/Zehir/people-weight-tracker).
+
 ## [0.2.0] - 2026-12-14
 
 ### Changed
