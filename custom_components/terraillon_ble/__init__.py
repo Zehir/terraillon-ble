@@ -6,9 +6,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_ANY_HISTORY
+from .frontend import async_setup_frontend
 from .history import WeighingHistory, clear_statistics
 from .scale import TerraillonScale
 from .services import async_setup_services
@@ -24,6 +26,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # reload is not lost.
     hass.data[DOMAIN] = {}
     async_setup_services(hass)
+    await async_setup_frontend(hass)
     return True
 
 
@@ -39,6 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TerraillonConfigEntry) -
     _remove_stale_entities(hass, entry, history)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(scale.async_start())
+    async_dispatcher_send(hass, SIGNAL_ANY_HISTORY)  # people may have changed
 
     options = entry.options
 
@@ -60,6 +64,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: TerraillonConfigEntry) 
     history = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None) or WeighingHistory(hass, entry)
     clear_statistics(hass, history.people)
     await history.async_remove_store()
+    async_dispatcher_send(hass, SIGNAL_ANY_HISTORY)
 
 
 def _remove_stale_entities(

@@ -7,7 +7,7 @@
   ],
   "codeowners": ["@Zehir"],
   "config_flow": true,
-  "dependencies": ["bluetooth_adapters"],
+  "dependencies": ["bluetooth_adapters", "frontend", "http", "panel_custom", "websocket_api"],
   "documentation": "https://github.com/Zehir/terraillon-ble",
   "integration_type": "device",
   "iot_class": "local_push",

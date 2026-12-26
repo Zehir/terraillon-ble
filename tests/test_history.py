@@ -4,7 +4,7 @@ import pytest
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.recorder import get_instance
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -233,3 +233,35 @@ async def test_pairing_does_not_reload(hass):
     hass.config_entries.async_update_entry(entry, data={**entry.data, "password": 1})
     await hass.async_block_till_done()
     assert entry.runtime_data is scale
+
+
+async def test_card_data(hass, hass_ws_client):
+    entry = await setup(hass, [ALICE])
+    history = weigh(entry, 60, 70)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+    (scale,) = (await client.receive_json())["event"]["scales"]
+    assert scale["people"] == [ALICE]
+    assert [(w["weight"], w["person_id"]) for w in scale["weighings"]] == [(70, None), (60, "a1")]
+
+    history.async_assign([history.latest.id], "a1")
+    (scale,) = (await client.receive_json())["event"]["scales"]
+    assert [w["person_id"] for w in scale["weighings"]] == ["a1", "a1"]
+
+    await option(hass, entry, "add_person", {"name": "Bob"})
+    (scale,) = (await client.receive_json())["event"]["scales"]
+    assert [p["name"] for p in scale["people"]] == ["Alice", "Bob"]
+
+
+async def test_page(hass, hass_client):
+    entry = await setup(hass)
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.configuration_url == "homeassistant://terraillon-ble"
+    panel = hass.data["frontend_panels"]["terraillon-ble"]
+    assert panel.sidebar_title is None
+    assert not panel.require_admin
+    client = await hass_client()
+    response = await client.get(panel.config["_panel_custom"]["module_url"])
+    assert response.status == 200
+    assert "terraillon-ble-panel" in await response.text()

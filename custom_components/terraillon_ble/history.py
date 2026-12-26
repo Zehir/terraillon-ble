@@ -30,6 +30,7 @@ from .const import (
     CONF_TOLERANCE,
     DEFAULT_TOLERANCE,
     DOMAIN,
+    SIGNAL_ANY_HISTORY,
     SIGNAL_HISTORY,
 )
 
@@ -210,6 +211,7 @@ class WeighingHistory:
     def _changed(self) -> None:
         self._store.async_delay_save(self._data, SAVE_DELAY)
         async_dispatcher_send(self.hass, SIGNAL_HISTORY.format(self.entry.entry_id))
+        async_dispatcher_send(self.hass, SIGNAL_ANY_HISTORY)
 
     def _data(self) -> dict[str, Any]:
         return {

@@ -100,6 +100,20 @@ Once there is at least one person, the scale also gets:
 
 (Entity IDs follow the language of Home Assistant.)
 
+### Page and card
+
+The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, and the history below lets you change who a weighing belongs to or delete it.
+
+The same content is available as a dashboard card, **Terraillon BLE** in the card picker, with nothing else to install:
+
+```yaml
+type: custom:terraillon-ble-card
+title: Weighings        # optional
+entry_id: 01ABC...      # optional, to show a single scale
+```
+
+The page and the card are not limited to administrators: every user of Home Assistant can see, assign and delete weighings there.
+
 ### Graphs
 
 Each person has a long-term statistic, `<name> <person>`, to show with a **Statistics graph** card. It uses the real time of each weighing and follows corrections: a deleted or reassigned weighing disappears from it. The state history of the sensor (History panel) can't be rewritten and keeps the wrong value until Home Assistant purges it, after 10 days by default.

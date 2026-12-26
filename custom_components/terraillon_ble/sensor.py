@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import TerraillonConfigEntry
-from .const import DOMAIN, SIGNAL_HISTORY, SIGNAL_MEASUREMENT
+from .const import DOMAIN, PANEL_PATH, SIGNAL_HISTORY, SIGNAL_MEASUREMENT
 from .scale import Measurement
 
 
@@ -44,6 +44,7 @@ def device_info(entry: TerraillonConfigEntry) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, address)},
         connections={(CONNECTION_BLUETOOTH, address)},
+        configuration_url=f"homeassistant://{PANEL_PATH}",
         manufacturer="Terraillon",
         name=entry.title,
     )
