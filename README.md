@@ -100,6 +100,8 @@ Once there is at least one person, a **Weighings** device appears with:
 
 (Entity IDs follow the language of Home Assistant.)
 
+People, weighings and settings are kept when you remove a scale, even the last one: they come back when you add a scale again. To erase them, remove the people along with their weighings, and delete the weighings to assign, before removing the scale.
+
 ### Page and card
 
 The device page has a link (**Visit**) to a page listing the weighings: each one to assign is shown with its weight, its time and one button per person, and the history below lets you change who a weighing belongs to or delete it. Administrators also get the settings there: people, tolerance, and whether the buttons to assign a weighing show the weight of each person. The card has its own option for the latter, in its visual editor.

@@ -95,9 +95,6 @@ class WeighingHistory:
         # Config entry holding the entities common to all the scales.
         self.owner_id: str | None = None
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, DOMAIN, private=True)
-        self._reset()
-
-    def _reset(self) -> None:
         self.persons: list[dict[str, Any]] = []
         self.weighings: list[Weighing] = []  # oldest first
         self._deleted: list[str] = []
@@ -112,13 +109,6 @@ class WeighingHistory:
         self._deleted = data["deleted"]
         self.tolerance = data[CONF_TOLERANCE]
         self.show_person_weight = data[CONF_SHOW_PERSON_WEIGHT]
-
-    async def async_clear(self) -> None:
-        """Forget everything, once the last scale is removed."""
-        clear_statistics(self.hass, self.people)
-        self._reset()
-        self.owner_id = None
-        await self._store.async_remove()
 
     # People and settings
 

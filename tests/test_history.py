@@ -231,10 +231,17 @@ async def test_storage(hass, hass_storage):
     assert owners(weigh(entry, 60, 70)) == [(60, "Alice")]
     assert entity(hass, "sensor", "person_a1_weight").state == "60"
 
+    # Nothing is lost without any scale, nor after a restart in that state.
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
-    assert key not in hass_storage
-    assert await stats(hass, "a1") == []
+    assert entity(hass, "sensor", "person_a1_weight") is None
+    restarted = WeighingHistory(hass)
+    await restarted.async_load()
+    hass.data[DOMAIN] = restarted
+    await add_scale(hass)
+    assert owners(restarted) == [(60, "Alice")]
+    assert entity(hass, "sensor", "person_a1_weight").state == "60"
+    assert await stats(hass, "a1") == [60]
 
 
 async def test_pairing_does_not_reload(hass):

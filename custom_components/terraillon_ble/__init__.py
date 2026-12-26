@@ -60,13 +60,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: TerraillonConfigEntry) 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: TerraillonConfigEntry) -> None:
-    if (history := hass.data.get(DOMAIN)) is None:  # never loaded, all entries were disabled
-        history = WeighingHistory(hass)
-        await history.async_load()
-    others = hass.config_entries.async_entries(DOMAIN, include_ignore=False)
-    if all(other.entry_id == entry.entry_id for other in others):
-        await history.async_clear()
-    elif DOMAIN in hass.data:
+    # The history stays, even without any scale left: it is found again when a
+    # scale is added.
+    if DOMAIN in hass.data:
         _hand_over(hass, entry)
         async_dispatcher_send(hass, SIGNAL_HISTORY)
 
