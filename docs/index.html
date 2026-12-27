@@ -38,7 +38,8 @@
   <h2>What you get</h2>
   <ul>
     <li>A <strong>weight</strong> sensor in kilograms, and a sensor with the <strong>time of the last weighing</strong>.</li>
-    <li>An event for every weighing, including those the scale stored while Home Assistant was out of reach. Use it to split weighings between people.</li>
+    <li>An event for every weighing, including those the scale stored while Home Assistant was out of reach.</li>
+    <li>A <strong>history per person</strong> if you add <a href="https://github.com/Zehir/people-weight-tracker">People Weight Tracker</a>, which assigns the weighings automatically.</li>
     <li>Automatic discovery when you step on the scale.</li>
   </ul>
 
@@ -50,7 +51,7 @@
   <p>Other Terraillon scales that advertise the Bluetooth service <code>0x7802</code> are discovered too and may work. If you have one, please <a href="https://github.com/Zehir/terraillon-ble/issues/new?template=new_scale.yml">report your scale</a>, working or not.</p>
 
   <h2>Installation</h2>
-  <p>You need Home Assistant 2025.1 or later, <a href="https://hacs.xyz/">HACS</a>, and Bluetooth near the scale: a local adapter or an <a href="https://esphome.io/components/bluetooth_proxy.html">ESPHome Bluetooth proxy</a>.</p>
+  <p>You need Home Assistant 2025.10 or later, <a href="https://hacs.xyz/">HACS</a>, and Bluetooth near the scale: a local adapter or an <a href="https://esphome.io/components/bluetooth_proxy.html">ESPHome Bluetooth proxy</a>.</p>
   <ol>
     <li>In HACS, add <code>https://github.com/Zehir/terraillon-ble</code> as a custom repository, category Integration.</li>
     <li>Install Terraillon BLE and restart Home Assistant.</li>
@@ -64,7 +65,7 @@
   <h3>Does it report body fat or other body composition values?</h3>
   <p>No, only the weight and the time of the weighing.</p>
   <h3>Can several people use the same scale?</h3>
-  <p>Yes, with an automation that sorts weighings by weight range. There is <a href="https://github.com/Zehir/terraillon-ble#entities-and-events">an example in the README</a>.</p>
+  <p>Yes, with a second integration, <a href="https://github.com/Zehir/people-weight-tracker">People Weight Tracker</a>. It assigns weighings by weight. When in doubt, you choose who a weighing belongs to, and you can delete the ones recorded by mistake.</p>
 </main>
 <footer><div class="wrap">Terraillon BLE is MIT licensed and is not affiliated with Terraillon. <a href="https://github.com/Zehir/terraillon-ble/blob/main/CREDITS.md">Credits</a></div></footer>
 </body>

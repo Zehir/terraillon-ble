@@ -38,7 +38,8 @@
   <h2>Ce que vous obtenez</h2>
   <ul>
     <li>Un capteur <strong>Poids</strong> en kilogrammes et un capteur <strong>Dernière pesée</strong> avec la date et l'heure.</li>
-    <li>Un événement à chaque pesée, y compris celles que la balance a gardées en mémoire quand Home Assistant était hors de portée. Il permet de répartir les pesées entre plusieurs personnes.</li>
+    <li>Un événement à chaque pesée, y compris celles que la balance a gardées en mémoire quand Home Assistant était hors de portée.</li>
+    <li>Un <strong>historique par personne</strong> en ajoutant <a href="https://github.com/Zehir/people-weight-tracker">People Weight Tracker</a>, qui attribue les pesées automatiquement.</li>
     <li>La détection automatique de la balance quand vous montez dessus.</li>
   </ul>
 
@@ -50,7 +51,7 @@
   <p>Les autres balances Terraillon qui annoncent le service Bluetooth <code>0x7802</code> sont aussi détectées et peuvent fonctionner. Si vous en avez une, <a href="https://github.com/Zehir/terraillon-ble/issues/new?template=new_scale.yml">signalez votre modèle</a>, que ça marche ou non.</p>
 
   <h2>Installation</h2>
-  <p>Il faut Home Assistant 2025.1 ou plus récent, <a href="https://hacs.xyz/">HACS</a> et du Bluetooth à portée de la balance : un adaptateur local ou un <a href="https://esphome.io/components/bluetooth_proxy.html">proxy Bluetooth ESPHome</a>.</p>
+  <p>Il faut Home Assistant 2025.10 ou plus récent, <a href="https://hacs.xyz/">HACS</a> et du Bluetooth à portée de la balance : un adaptateur local ou un <a href="https://esphome.io/components/bluetooth_proxy.html">proxy Bluetooth ESPHome</a>.</p>
   <ol>
     <li>Dans HACS, ajoutez <code>https://github.com/Zehir/terraillon-ble</code> comme dépôt personnalisé, catégorie Intégration.</li>
     <li>Installez Terraillon BLE, puis redémarrez Home Assistant.</li>
@@ -64,7 +65,7 @@
   <h3>Est-ce que la masse grasse ou l'IMC remontent ?</h3>
   <p>Non, seulement le poids et l'heure de la pesée.</p>
   <h3>Peut-on utiliser la balance à plusieurs ?</h3>
-  <p>Oui, avec une automatisation qui trie les pesées par plage de poids. Il y a <a href="https://github.com/Zehir/terraillon-ble#entities-and-events">un exemple dans le README</a> (en anglais).</p>
+  <p>Oui, avec une seconde intégration, <a href="https://github.com/Zehir/people-weight-tracker">People Weight Tracker</a>. Elle attribue les pesées selon le poids. En cas de doute, vous choisissez à qui attribuer la pesée, et vous pouvez supprimer celles enregistrées par erreur.</p>
 </main>
 <footer><div class="wrap">Terraillon BLE est sous licence MIT et n'est pas affilié à Terraillon. <a href="https://github.com/Zehir/terraillon-ble/blob/main/CREDITS.md">Crédits</a></div></footer>
 </body>

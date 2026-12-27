@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from . import TerraillonConfigEntry
 from .const import DOMAIN, SIGNAL_MEASUREMENT
@@ -38,6 +38,8 @@ class _Base(RestoreSensor):
         self._address = address
         self._attr_translation_key = self._key
         self._attr_unique_id = f"{address}_{self._key}"
+        # Entity IDs are in English whatever the language.
+        self.entity_id = f"sensor.{slugify(entry.title)}_{self._key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, address)},
             connections={(CONNECTION_BLUETOOTH, address)},
