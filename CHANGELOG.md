@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- README and website: Terraillon BLE is now in the HACS default repositories, so
+  the install steps no longer add a custom repository.
+
 ## [1.0.0] - 2026-12-28
 
 ### Added

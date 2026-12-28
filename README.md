@@ -1,7 +1,7 @@
 # Terraillon BLE
 
 [![Home Assistant minimum version](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-%232C3E50?logo=homeassistant&logoColor=41BDF5&style=for-the-badge)](https://www.home-assistant.io/)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-%232C3E50?logo=homeassistantcommunitystore&logoColor=41BDF5&style=for-the-badge)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-%232C3E50?logo=homeassistantcommunitystore&logoColor=41BDF5&style=for-the-badge)](https://hacs.xyz/)
 [![GitHub Release](https://img.shields.io/github/v/release/Zehir/terraillon-ble?sort=semver&display_name=release&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/releases/latest)
 [![Validate](https://img.shields.io/github/actions/workflow/status/Zehir/terraillon-ble/validate.yml?branch=main&label=Validate&style=for-the-badge&color=2980B9)](https://github.com/Zehir/terraillon-ble/actions/workflows/validate.yml)
 [![GitHub Repo stars](https://img.shields.io/github/stars/Zehir/terraillon-ble?style=for-the-badge&color=16A085)](https://github.com/Zehir/terraillon-ble/stargazers)
@@ -37,12 +37,12 @@ Other Terraillon scales advertising service `0x7802` are discovered too and may 
 
 ### HACS
 
+1. In HACS, search for **Terraillon BLE** and download it.
+2. Restart Home Assistant.
+
+Or open it directly:
+
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Zehir&repository=terraillon-ble&category=integration)
-
-Or by hand:
-
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/Zehir/terraillon-ble`, category **Integration**.
-2. Install **Terraillon BLE**, then restart Home Assistant.
 
 ### Manual
 
