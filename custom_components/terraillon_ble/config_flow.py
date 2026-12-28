@@ -10,16 +10,28 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_discovered_service_info,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
 
-from .const import DOMAIN, SERVICE_UUID
+from .const import CONF_LOG_WEIGHT, DOMAIN, SERVICE_UUID
 
 DEFAULT_TITLE = "Bathroom scale"
 
 
 class TerraillonConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow."""
+        return TerraillonOptionsFlow()
 
     def __init__(self) -> None:
         self._discovery: BluetoothServiceInfoBleak | None = None
@@ -36,7 +48,8 @@ class TerraillonConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_bluetooth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        assert self._discovery is not None
+        if self._discovery is None:
+            return self.async_abort(reason="no_devices_found")
         if user_input is not None:
             return self.async_create_entry(
                 title=DEFAULT_TITLE, data={CONF_ADDRESS: self._discovery.address}
@@ -67,4 +80,27 @@ class TerraillonConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({vol.Required(CONF_ADDRESS): vol.In(found)}),
+        )
+
+
+class TerraillonOptionsFlow(OptionsFlow):
+    """Handle options for Terraillon BLE."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the integration options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_LOG_WEIGHT,
+                        default=self.config_entry.options.get(CONF_LOG_WEIGHT, False),
+                    ): bool,
+                }
+            ),
         )

@@ -5,6 +5,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+### Added
+
+- Warn in Home Assistant Repairs when the scale connects several times in a row
+  without sending any weighing, and suggest pairing it again.
+- CI: run the `pytest` unit and security regression test suite in
+  `.github/workflows/validate.yml`.
+
+### Fixed
+
+- Answer `CMD_BROADCAST_ID` (`0x21`) once per session when a scale re-enters
+  pairing mode (`0xA0`) with the already stored password, preventing the scale
+  from staying stuck in `Pa` mode until session timeout and backoff.
+
+### Security
+
+- Mask the pairing password (`0xA0`) and challenge-response (`0x20`) payloads in
+  debug logs, logging only the opcode and payload length.
+- Redact the last 4 characters of the Bluetooth address in all integration logs.
+- Redact weighing frames in debug logs by default. The new "Show weight in logs"
+  option (disabled by default) shows them for troubleshooting.
+- Ask for confirmation in Home Assistant Repairs before replacing an already
+  stored pairing password.
+- Handle malformed or excessive Bluetooth data and connection errors more
+  robustly.
+- Harden the GitHub Actions workflow.
+
 ## [0.3.0] - 2026-12-27
 
 ### Changed
@@ -46,7 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - First release: local Bluetooth integration for Terraillon scales (Web Coach One).
 
-[Unreleased]: https://github.com/Zehir/terraillon-ble/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Zehir/terraillon-ble/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Zehir/terraillon-ble/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/Zehir/terraillon-ble/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Zehir/terraillon-ble/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Zehir/terraillon-ble/compare/v0.1.0...v0.1.1

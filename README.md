@@ -55,7 +55,9 @@ Home Assistant needs Bluetooth: a local adapter or an [ESPHome Bluetooth proxy](
 1. Step on the scale to wake it up. It is discovered under **Settings → Devices & services** (or add **Terraillon BLE** by hand).
 2. **Pair it once**: hold the **UNIT** button on the back of the scale until the display shows the `Pa` animation. Home Assistant connects and stores the password the scale hands out.
 
-The pairing step may be optional: the scale's password turned out to be derived from its Bluetooth address, which the integration uses when it has none stored. If weighings don't come in, pair it.
+The pairing step may be optional: the scale's password turned out to be derived from its Bluetooth address, which the integration uses when it has none stored.
+
+If weighings don't come in, pair it: after 3 sessions in a row without any, a warning in **Settings → System → Repairs** suggests it too.
 
 ## Entities and events
 
@@ -100,7 +102,7 @@ logger:
     custom_components.terraillon_ble: debug
 ```
 
-Each session logs the scale's services, every frame received and sent.
+Each session logs the scale's services and frames exchanged. By default, pairing and authentication secrets (`0xA0`/`0x20`), the last 4 characters of the Bluetooth MAC address, and weighing/append frames are redacted. If raw weighing frames are needed for troubleshooting, you can enable **Show weight in logs** in the integration options (**Settings → Devices & services → Terraillon BLE → Configure**); remember to disable it afterwards and review logs before sharing them publicly.
 
 ## Community
 

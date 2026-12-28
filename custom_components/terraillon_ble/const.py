@@ -3,6 +3,7 @@
 DOMAIN = "terraillon_ble"
 
 CONF_PASSWORD = "password"
+CONF_LOG_WEIGHT = "log_weight"
 
 SERVICE_UUID = "00007802-0000-1000-8000-00805f9b34fb"
 CHAR_MEASUREMENT = "00008a21-0000-1000-8000-00805f9b34fb"  # scale -> host (indicate)
@@ -24,3 +25,16 @@ TIMESTAMP_OFFSET = 1262304000
 
 EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
 SIGNAL_MEASUREMENT = f"{DOMAIN}_measurement_{{}}"
+
+ISSUE_PAIRING_REQUEST = "pairing_request"
+ISSUE_NO_WEIGHINGS = "no_weighings"
+
+
+def pairing_issue_id(entry_id: str) -> str:
+    """Return the repair issue id for a pending pairing request on an entry."""
+    return f"{ISSUE_PAIRING_REQUEST}_{entry_id}"
+
+
+def no_weighings_issue_id(entry_id: str) -> str:
+    """Return the repair issue id for a scale that sends no weighings."""
+    return f"{ISSUE_NO_WEIGHINGS}_{entry_id}"

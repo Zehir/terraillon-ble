@@ -17,6 +17,18 @@
       "no_devices_found": "Aucune balance vue : monter dessus pour la réveiller, puis réessayer."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "log_weight": "Afficher le poids dans les logs"
+        },
+        "data_description": {
+          "log_weight": "Inclure les trames brutes de pesée et d'extension dans les logs de débogage. Laisser désactivé sauf pour le diagnostic, et vérifier les logs avant de les partager."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "weight": {
@@ -24,6 +36,30 @@
       },
       "last_weighing": {
         "name": "Dernière pesée"
+      }
+    }
+  },
+  "issues": {
+    "no_weighings": {
+      "title": "Aucune pesée reçue de {name}",
+      "description": "`{name}` se connecte à Home Assistant mais n'a envoyé aucune pesée depuis plusieurs sessions de suite. Le mot de passe enregistré est probablement incorrect.\n\nRefaites l'appairage : maintenez le bouton **UNIT** au dos de la balance jusqu'à ce que l'animation `Pa` s'affiche. Si une nouvelle demande d'appairage apparaît ensuite ici, acceptez-la.\n\nCe message disparaît dès que la balance est appairée ou qu'une pesée est reçue."
+    },
+    "pairing_request": {
+      "title": "Nouvelle demande d'appairage pour {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Nouvelle demande d'appairage pour {name}",
+            "description": "Un appareil portant l'adresse Bluetooth `{address}` a envoyé un nouveau mot de passe d'appairage pour `{name}`, qui est déjà appairée.\n\nSi vous venez de mettre votre balance en mode appairage, acceptez le nouvel appairage. Sinon, refusez-le pour conserver l'appairage actuel et empêcher un appareil non autorisé de l'écraser.",
+            "menu_options": {
+              "accept": "Accepter le nouvel appairage",
+              "reject": "Refuser et conserver l'appairage actuel"
+            }
+          }
+        },
+        "abort": {
+          "no_pending_pairing": "Il n'y a plus de demande d'appairage en attente pour cette balance."
+        }
       }
     }
   }

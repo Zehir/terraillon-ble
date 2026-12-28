@@ -49,6 +49,7 @@ body:
       label: Debug log
       description: |
         Enable debug logging (see the README's Debugging section), step on the scale, then paste the `custom_components.terraillon_ble` lines here.
+        By default, pairing/authentication secrets (`0xA0`/`0x20`), the last 4 characters of the Bluetooth MAC address, and weighing/append frames are redacted. If you enabled **Show weight in logs** in the integration options for troubleshooting, please review and scrub your logs before posting.
       render: text
   - type: textarea
     id: notes

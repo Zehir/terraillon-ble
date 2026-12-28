@@ -10,10 +10,46 @@
       "no_devices_found": "No scale seen: step on it to wake it up, then try again."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "log_weight": "Show weight in logs"
+        },
+        "data_description": {
+          "log_weight": "Include raw weighing and append frames in debug logs. Leave disabled unless troubleshooting a scale issue, and review logs before sharing them."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "weight": {"name": "Weight"},
       "last_weighing": {"name": "Last weighing"}
+    }
+  },
+  "issues": {
+    "no_weighings": {
+      "title": "No weighings received from {name}",
+      "description": "`{name}` connects to Home Assistant but has not sent any weighing in several sessions in a row. The stored password is probably wrong.\n\nPair the scale again: hold the **UNIT** button on the back until the display shows the `Pa` animation. If a new pairing request then appears here, accept it.\n\nThis message disappears once the scale is paired or a weighing is received."
+    },
+    "pairing_request": {
+      "title": "New pairing request for {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "New pairing request for {name}",
+            "description": "A device with Bluetooth address `{address}` sent a new pairing password for `{name}`, which is already paired.\n\nIf you just put your scale into pairing mode, accept the new pairing. Otherwise, reject it to keep the current pairing and prevent an unauthorized device from overwriting it.",
+            "menu_options": {
+              "accept": "Accept new pairing",
+              "reject": "Reject and keep current pairing"
+            }
+          }
+        },
+        "abort": {
+          "no_pending_pairing": "There is no longer a pending pairing request for this scale."
+        }
+      }
     }
   }
 }
